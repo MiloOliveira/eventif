@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+
+<head th:replace="~{fragments/layout :: head('Início')}"></head>
+
+<body class="d-flex flex-column min-vh-100">
+
+<header th:replace="~{fragments/layout :: header}"></header>
+
+<main class="container py-5 flex-grow-1">
+    <div th:replace="~{fragments/layout :: flash}"></div>
+
+    <div class="py-4">
+        <h1 class="mb-3">Bem-vindo ao EventIF</h1>
+        <p class="lead">
+            Sistema de Gestão de Eventos Acadêmicos do IFCE para divulgar eventos,
+            gerenciar inscrições em atividades, controlar presença e emitir certificados.
+        </p>
+        <p class="text-muted">Em construção — as funcionalidades serão liberadas por fase.</p>
+    </div>
+</main>
+
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+
+</body>
+</html>
