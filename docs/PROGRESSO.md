@@ -5,7 +5,7 @@ Estado do projeto, fase a fase. **Atualizar ao final de cada fase concluída.**
 
 ## Resumo
 
-- **Fase atual:** 2 (Segurança completa)
+- **Fase atual:** 3 (Cadastro + Login custom)
 - **Último commit:** ⟨rodar `git log --oneline -1`⟩
 - **Prazo de entrega:** 03/12/2026
 - **Tag de entrega:** ⟨a criar ao final⟩
@@ -18,8 +18,8 @@ Convenção: ✅ concluída · 🔄 em andamento · ⏳ pendente
 
 - [x] Fase 0 — Esqueleto executável
 - [x] Fase 1 — Modelo de domínio + repositórios
-- [🔄] Fase 2 — Segurança (SecurityConfig + UserDetailsService + DataInitializer de perfis/admin)
-- [ ] Fase 3 — Cadastro público + Login/Logout customizados
+- [x] Fase 2 — Segurança (SecurityConfig + UserDetailsService + DataInitializer de perfis/admin)
+- [🔄] Fase 3 — Cadastro público + Login/Logout customizados
 - [ ] Fase 4 — Admin: CRUD de Categoria + gestão de usuários
 - [ ] Fase 5 — Eventos do organizador (CRUD, publicar, encerrar)
 - [ ] Fase 6 — Atividades + registro de presença
@@ -90,27 +90,80 @@ Convenção: ✅ concluída · 🔄 em andamento · ⏳ pendente
 
 ---
 
-### Fase 2 — Segurança 🔄
+### Fase 2 — Segurança ✅
 
-**Escopo planejado (RS01–RS07):**
-- `UserDetailsService` custom carregando `Usuario` por email
-- `SecurityConfig` completo: rotas públicas, `/organizador/**` = `ORGANIZADOR`, `/admin/**` = `ADMIN`, resto autenticado
-- `DataInitializer`: 3 perfis + admin padrão (senha BCrypt), idempotente
-- Login customizado (`/login`) — substitui a tela padrão do Spring
+**Entregue:**
+- `UsuarioUserDetails` (implements UserDetails) envolvendo `Usuario` —
+  libera `getUsuario()` para `@AuthenticationPrincipal` nas fases seguintes
+- `UsuarioDetailsService` carregando por email com `@EntityGraph("perfis")`
+  no `findByEmail` (evita LazyInitializationException)
+- `DataInitializer` idempotente: 3 perfis + admin padrão
+  (`admin@eventif.local` / `admin123`, hash BCrypt), com `@Profile("!test")`
+- `SecurityConfig` completo: rotas públicas (`/`, `/eventos/**`,
+  `/cadastro`, `/login`, assets), `/organizador/**` = ORGANIZADOR,
+  `/admin/**` = ADMIN, resto autenticado; form login custom em `/login`;
+  logout em POST `/logout`; `DaoAuthenticationProvider` explícito
+- `LoginController` (`GET /login`) + `login.html` com CSRF automático
+- `layout.html` com header preenchido por perfil (`sec:authorize`):
+  Entrar / Minhas inscrições / Meus eventos / Admin / nome + Sair
+  (links futuros retornam 404 até as fases 3–8)
+- `SegurancaSmokeTest` (7 métodos): `/` público, redirects anônimos,
+  `@WithMockUser` cobrindo matriz de autorização (admin em /admin → 404,
+  participante em /admin → 403, admin em /organizador → 403,
+  organizador em /organizador → 404)
 
-**Critério de aceite planejado:**
-- Admin loga; participante recebe 403 em `/admin/**` e `/organizador/**`
-- Admin recebe 403 em `/organizador/**` (matriz de acesso)
-- `DataInitializer` idempotente (rodar 2x não duplica)
+**Validação executada:**
+- `mvn test-compile` → BUILD SUCCESS
+- `mvn test` → `DominioSmokeTest` (Fase 1) + `SegurancaSmokeTest` verdes
+- `GET /` → 200 · `GET /login` → 200 · `GET /admin/x` anônimo → 302 /login
+- Login com `admin@eventif.local`/`admin123` no browser → sucesso, header
+  mostra "Administrador" + "Sair"
+- `SELECT senha FROM usuario` → prefixo `$2a$10$`/`$2b$10$` (BCrypt)
+- Reiniciar `spring-boot:run` → 3 perfis e 1 admin preservados
+  (idempotência do seed)
 - Commit `Fase 2: segurança`
+
+**Desvios do plano:** nenhum no código. O roteiro de validação que eu
+(arquiteto) propus estava errado em um ponto: eu escrevi que após o
+Prompt 2.6 `GET /login` retornaria 200, mas só retorna depois do
+Prompt 2.7 (`login.html`). Comportamento observado (500 antes do 2.7)
+era esperado.
+
+**Decisões reveladas durante a execução:**
+- `UsuarioUserDetails` custom (Opção B) escolhido em vez do `User`
+  padrão do Spring — reduz ~15 `findByEmail` ao longo das fases 5–8
+- `@Profile("!test")` no `DataInitializer` para não quebrar o
+  `DominioSmokeTest` (que valida `count() == 0L`)
+- Header com TODOS os links por perfil já (Opção B) — 404 temporário
+  em rotas futuras é aceitável até Fase 8
+- Header depende de `principal.usuario.nome` (getter do
+  `UsuarioUserDetails`) — se quebrar em runtime, é o getter
+- Links do menu: `/minhas-inscricoes` (Fase 8), `/organizador/eventos`
+  (Fase 5), `/admin/categorias` (Fase 4)
 
 ---
 
-### Fases 3–10 ⏳
+### Fase 3 — Cadastro público + Login custom 🔄
+
+**Escopo planejado (RF01, RF02, RN01):**
+- `CadastroForm` (DTO) com `@NotBlank`/`@Email`/`@Size(min=6)` na senha
+- `UsuarioService.cadastrar` (RN01: email único via `existsByEmail`)
+- `CadastroController` (`GET /cadastro`, `POST /cadastro`)
+- `cadastro.html` com `th:object`/`th:field`/`th:errors`
+- Conta nova recebe automaticamente `ROLE_PARTICIPANTE`
+- Flash attributes de sucesso/erro
+
+**Critério de aceite planejado:**
+- Cadastro com email duplicado → mensagem amigável
+- Cadastro válido → usuário logado automaticamente e redirecionado para `/`
+- Teste automatizado cobrindo RN01
+
+---
+
+### Fases 4–10 ⏳
 
 Não iniciadas. Prompts serão arquivados em `docs/PROMPTS/prompt-NN.md` conforme execução.
 
-- Fase 3 — Cadastro + Login custom (RF01, RF02)
 - Fase 4 — Admin (RF03, RF04)
 - Fase 5 — Eventos (RF05, RF06, RN02)
 - Fase 6 — Atividades + presença (RF07, RF08)
@@ -128,10 +181,10 @@ Só depois que todas as obrigatórias estiverem verdes.
 
 ## Próximos passos imediatos
 
-1. Criar `docs/DOMINIO.md` (referência das entidades da Fase 1)
-2. Executar `docs/PROMPTS/prompt-02.md` (Segurança)
-3. Validar os critérios de aceite da Fase 2
-4. Atualizar este arquivo (marcar Fase 2 como ✅)
+1. Executar `docs/PROMPTS/prompt-03.md` (Fase 3)
+2. Validar critérios de aceite da Fase 3
+3. Atualizar `PROGRESSO.md` (Fase 3 → ✅, Fase 4 → 🔄)
+4. Arquivar `docs/PROMPTS/prompt-03.md`
 
 ## Ambiente local
 
@@ -149,6 +202,7 @@ Só depois que todas as obrigatórias estiverem verdes.
 - **Prompts arquivados:** `docs/PROMPTS/prompt-NN.md`
 - **Script de auditoria do banco:** `docs/verificacao-banco.sql`
 - **Referência de domínio:** `docs/DOMINIO.md` *(pendente — criar antes da Fase 2)*
+- **Mapa de segurança:** `docs/SEGURANCA.md` (criado no encerramento da Fase 2)
 - **Entrega:** tag final no Git + link no ambiente da disciplina — prazo **03/12/2026**
 
 ## Histórico de atualizações
@@ -157,3 +211,4 @@ Só depois que todas as obrigatórias estiverem verdes.
 |---|---|
 | ⟨25/nov/2026⟩ | Criação do arquivo; Fase 0 concluída; Fase 1 em planejamento |
 | ⟨data atual⟩ | Fase 1 concluída; `compose.yaml` corrigido; Fase 2 iniciada |
+| ⟨data atual⟩ | Fase 2 concluída; `SEGURANCA.md` criado; `DOMINIO.md` revisado; Fase 3 iniciada |

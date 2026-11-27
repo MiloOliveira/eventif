@@ -1,3 +1,19 @@
+# DOMINIO.md — EventIF
+
+Referência das entidades JPA. Documentação de decisão — em conflito com o código, o código vence; em conflito com `docs/ESPECIFICACAO.md`, este vence.
+
+## Diagrama de relacionamentos
+Usuario 1 --- * Perfil (@ManyToMany via usuario_perfil)
+Perfil * --- 1 Usuario (lado inverso, mappedBy = "perfis")
+
+Categoria 1 --- * Evento (Evento.categoria)
+Usuario 1 --- * Evento (organizador) (Evento.organizador)
+
+Evento 1 --- * Atividade (Atividade.evento)
+Atividade 1 --- * Inscricao (Inscricao.atividade)
+
+Usuario 1 --- * Inscricao (Inscricao.usuario)
+
 
 Cardinalidades efetivas: `Usuario 0..* Perfil`, `Perfil 0..* Usuario`, `Categoria 1..* Evento`, `Usuario 1..* Evento`, `Evento 0..* Atividade`, `Atividade 0..* Inscricao`, `Usuario 0..* Inscricao`.
 
@@ -29,6 +45,7 @@ Cardinalidades efetivas: `Usuario 0..* Perfil`, `Perfil 0..* Usuario`, `Categori
 - `@JoinTable` explícita (nome + colunas) em vez de deixar o Hibernate deduzir: evita que o nome da tabela de junção mude entre versões, e mantém o schema legível e nomeado como o resto do projeto.
 - `perfis` como `HashSet` (e não `List`) porque a semântica é de conjunto de roles sem duplicatas; reflete diretamente a matriz de acesso do PDF.
 - Sem `cascade` em `perfis`: `Perfil` é entidade de referência compartilhada por vários usuários; apagar um usuário não pode apagar o perfil.
+- O `findByEmail` do `UsuarioRepository` usa `@EntityGraph(attributePaths = "perfis")` para forçar o carregamento dos perfis na mesma query, evitando `LazyInitializationException` no `UsuarioDetailsService`. Sem essa anotação, o login com credenciais corretas falha em runtime.
 
 ---
 
@@ -195,6 +212,9 @@ Cardinalidades efetivas: `Usuario 0..* Perfil`, `Perfil 0..* Usuario`, `Categori
 | FK `fk_atividade_evento` | `atividade` | `evento_id` → `evento.id` | `Atividade.evento` |
 | FK `fk_inscricao_usuario` | `inscricao` | `usuario_id` → `usuario.id` | `Inscricao.usuario` |
 | FK `fk_inscricao_atividade` | `inscricao` | `atividade_id` → `atividade.id` | `Inscricao.atividade` |
+| Admin padrão (dado de seed) | usuario | email=admin@eventif.local | DataInitializer |
+
+Não é constraint, é dado criado na subida com @Profile('!test'), necessário para o primeiro login do sistema.
 
 Contagem de FKs: 7 (2 na tabela de junção `usuario_perfil`, 2 em `evento`, 1 em `atividade`, 2 em `inscricao`).
 
@@ -211,3 +231,5 @@ Contagem de FKs: 7 (2 na tabela de junção `usuario_perfil`, 2 em `evento`, 1 e
 - **No banco:** rodar os 7 blocos de `docs/verificacao-banco.sql` no Postgres (`eventif`). Cada bloco confirma uma tabela/constraint/FK descrita acima. Não duplicar o SQL aqui.
 - **No código:** `DominioSmokeTest` (`@DataJpaTest`, profile `test`) autowira os 6 repositórios e chama `count()` — quebra se o mapeamento estiver quebrado ou o `EntityManagerFactory` não subir.
 - **Antes do commit:** `mvn clean test-compile` + `mvn test` verdes; `\d inscricao` no Postgres deve mostrar `uk_inscricao_usuario_atividade`.
+
+A consistência do mapeamento também é verificada indiretamente pelo `SegurancaSmokeTest` (Fase 2), que sobe o contexto Spring completo com H2 e checa a autorização por URL — se o mapeamento de `Usuario.perfis` estivesse errado, o login falharia antes do teste passar. O seed do `DataInitializer` (3 perfis + admin) prova na prática que a `@ManyToMany` Usuario↔Perfil aceita inserções.
