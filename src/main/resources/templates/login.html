@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Entrar')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: header}"></header>
+<div th:replace="~{fragments/layout :: flash}"></div>
+
+<main class="container" style="max-width: 420px; margin-top: 3rem;">
+    <h1 class="h3 mb-3">Entrar no EventIF</h1>
+
+    <div th:if="${param.error}" class="alert alert-danger">
+        Email ou senha inválidos.
+    </div>
+    <div th:if="${param.logout}" class="alert alert-success">
+        Você saiu com sucesso.
+    </div>
+
+    <form th:action="@{/login}" method="post">
+        <div class="mb-3">
+            <label for="username" class="form-label">Email</label>
+            <input type="email" id="username" name="username"
+                   class="form-control" required autofocus>
+        </div>
+        <div class="mb-3">
+            <label for="password" class="form-label">Senha</label>
+            <input type="password" id="password" name="password"
+                   class="form-control" required>
+        </div>
+        <button type="submit" class="btn btn-primary w-100">Entrar</button>
+    </form>
+
+    <p class="text-muted small mt-3">
+        Não tem conta? O cadastro público será liberado na Fase 3.
+    </p>
+</main>
+
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

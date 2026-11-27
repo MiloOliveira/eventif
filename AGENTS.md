@@ -92,3 +92,6 @@ Fases 0–10 são obrigatórias. Fase 11 é opcional e só conta se o obrigatór
 4. Só então receber `docs/PROMPTS/prompt-NN.md`
 
 Se qualquer instrução colidir com este arquivo, **este arquivo vence**. Se colidir com o markdown com as regras do professor, o **do professor vence** — e o conflito deve ser apontado antes de codar.
+
+//Admin: admin@eventif.local
+//senha: admin123
