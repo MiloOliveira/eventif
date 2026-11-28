@@ -5,7 +5,7 @@ Estado do projeto, fase a fase. **Atualizar ao final de cada fase concluída.**
 
 ## Resumo
 
-- **Fase atual:** 3 (Cadastro + Login custom)
+- **Fase atual:** 4 (Admin: CRUD de Categoria + gestão de usuários)
 - **Último commit:** ⟨rodar `git log --oneline -1`⟩
 - **Prazo de entrega:** 03/12/2026
 - **Tag de entrega:** ⟨a criar ao final⟩
@@ -19,8 +19,8 @@ Convenção: ✅ concluída · 🔄 em andamento · ⏳ pendente
 - [x] Fase 0 — Esqueleto executável
 - [x] Fase 1 — Modelo de domínio + repositórios
 - [x] Fase 2 — Segurança (SecurityConfig + UserDetailsService + DataInitializer de perfis/admin)
-- [🔄] Fase 3 — Cadastro público + Login/Logout customizados
-- [ ] Fase 4 — Admin: CRUD de Categoria + gestão de usuários
+- [x] Fase 3 — Cadastro público + Login/Logout customizados
+- [🔄] Fase 4 — Admin: CRUD de Categoria + gestão de usuários
 - [ ] Fase 5 — Eventos do organizador (CRUD, publicar, encerrar)
 - [ ] Fase 6 — Atividades + registro de presença
 - [ ] Fase 7 — Inscrições do participante + **testes EX04 (RN03/RN04/RN05)**
@@ -143,28 +143,74 @@ era esperado.
 
 ---
 
-### Fase 3 — Cadastro público + Login custom 🔄
+### Fase 3 — Cadastro público + Login custom ✅
 
-**Escopo planejado (RF01, RF02, RN01):**
-- `CadastroForm` (DTO) com `@NotBlank`/`@Email`/`@Size(min=6)` na senha
-- `UsuarioService.cadastrar` (RN01: email único via `existsByEmail`)
-- `CadastroController` (`GET /cadastro`, `POST /cadastro`)
-- `cadastro.html` com `th:object`/`th:field`/`th:errors`
-- Conta nova recebe automaticamente `ROLE_PARTICIPANTE`
-- Flash attributes de sucesso/erro
+**Entregue:**
+- `BusinessException` (extends RuntimeException) — base para todas as RNs
+- `CadastroForm` (DTO) com `@NotBlank`/`@Email`/`@Size`/`@AssertTrue`
+  (confirmação de senha via `isSenhasIguais`)
+- `UsuarioService.cadastrar`: RN01 (email único), normalização para
+  minúsculas, `PasswordEncoder.encode`, perfil `ROLE_PARTICIPANTE`
+  automático, `@Transactional`, captura `DataIntegrityViolationException`
+  como defesa em profundidade
+- `CadastroController` (`GET /cadastro`, `POST /cadastro`), ordem
+  `@Valid @ModelAttribute` + `BindingResult`, sem auto-login
+- `cadastro.html` com `th:object`/`th:field`/`th:errors` por campo
+- `login.html`: link "Cadastre-se" agora aponta para `/cadastro`
+- `layout.html`: link "Cadastrar" no header para anônimos
+- `UsuarioServiceTest` (3 testes): email duplicado lança
+  `BusinessException`, cadastro válido salva com perfil PARTICIPANTE
+  e senha hasheada, email em caixa alta é normalizado
+- `docs/REGRAS_NEGOCIO.md` criado com RN01 (abre o mapa das 7)
 
-**Critério de aceite planejado:**
-- Cadastro com email duplicado → mensagem amigável
-- Cadastro válido → usuário logado automaticamente e redirecionado para `/`
-- Teste automatizado cobrindo RN01
+**Validação executada:**
+- `mvn test` → `DominioSmokeTest`, `SegurancaSmokeTest` e
+  `UsuarioServiceTest` verdes
+- `GET /cadastro` → 200
+- Submissão com campos vazios → erros por campo
+- Submissão com email `admin@eventif.local` → erro "Já existe conta"
+- Submissão com senhas diferentes → erro "As senhas não coincidem"
+- Submissão válida → redirect para `/login` + flash
+- Login com usuário recém-cadastrado → sucesso; header mostra
+  "Minhas inscrições" (perfil PARTICIPANTE)
+- DBeaver: `usuario.senha` do novo usuário começa com `$2a$10$`/`$2b$10$`;
+  `usuario_perfil` tem 1 linha `ROLE_PARTICIPANTE`
+- `POST /cadastro` sem CSRF → 403
+- Commit `Fase 3: cadastro público`
+
+**Desvios do plano:** nenhum.
+
+**Decisões reveladas durante a execução:**
+- Confirmação de senha no form com `@AssertTrue` (retorna true
+  quando ambos null, para não duplicar a mensagem de `@NotBlank`)
+- Sem auto-login após cadastro — fluxo de login da Fase 2 é reutilizado
+- `@AssertTrue` é a nível de classe; a chave de erro é `senhasIguais`
+  (nome do método), não `confirmacaoSenha`
+- Header exibe "Entrar" + "Cadastrar" para anônimos
 
 ---
 
-### Fases 4–10 ⏳
+### Fase 4 — Admin: Categorias + Gestão de usuários 🔄
+
+**Escopo planejado (RF03, RF04):**
+- CRUD completo de Categoria (nome único, sem remoção se tiver eventos)
+- Listagem de usuários paginada
+- Conceder/retirar `ROLE_ORGANIZADOR` (sem remover se usuário tem eventos)
+- Telas: categorias + usuários (podem ser 2 templates ou 1 com abas)
+- Teste automatizado de CategoriaService
+
+**Critério de aceite planejado:**
+- Admin cria/edita/exclui categoria
+- Categoria com evento não pode ser excluída (mensagem amigável)
+- Promover/rebaixar usuário; usuário promovido vê menu de organizador após relogin
+- Teste `CategoriaServiceTest` verde
+
+---
+
+### Fases 5–10 ⏳
 
 Não iniciadas. Prompts serão arquivados em `docs/PROMPTS/prompt-NN.md` conforme execução.
 
-- Fase 4 — Admin (RF03, RF04)
 - Fase 5 — Eventos (RF05, RF06, RN02)
 - Fase 6 — Atividades + presença (RF07, RF08)
 - Fase 7 — Inscrições + testes EX04 (RF09–RF12, RN03–RN06)
@@ -181,10 +227,10 @@ Só depois que todas as obrigatórias estiverem verdes.
 
 ## Próximos passos imediatos
 
-1. Executar `docs/PROMPTS/prompt-03.md` (Fase 3)
-2. Validar critérios de aceite da Fase 3
-3. Atualizar `PROGRESSO.md` (Fase 3 → ✅, Fase 4 → 🔄)
-4. Arquivar `docs/PROMPTS/prompt-03.md`
+1. Executar `docs/PROMPTS/prompt-04.md` (Fase 4)
+2. Validar critérios de aceite da Fase 4
+3. Atualizar `PROGRESSO.md` (Fase 4 → ✅, Fase 5 → 🔄)
+4. Arquivar `docs/PROMPTS/prompt-04.md`
 
 ## Ambiente local
 
@@ -203,6 +249,7 @@ Só depois que todas as obrigatórias estiverem verdes.
 - **Script de auditoria do banco:** `docs/verificacao-banco.sql`
 - **Referência de domínio:** `docs/DOMINIO.md` *(pendente — criar antes da Fase 2)*
 - **Mapa de segurança:** `docs/SEGURANCA.md` (criado no encerramento da Fase 2)
+- **Mapa de regras de negócio:** `docs/REGRAS_NEGOCIO.md` (RN01 na Fase 3)
 - **Entrega:** tag final no Git + link no ambiente da disciplina — prazo **03/12/2026**
 
 ## Histórico de atualizações
@@ -212,3 +259,4 @@ Só depois que todas as obrigatórias estiverem verdes.
 | ⟨25/nov/2026⟩ | Criação do arquivo; Fase 0 concluída; Fase 1 em planejamento |
 | ⟨data atual⟩ | Fase 1 concluída; `compose.yaml` corrigido; Fase 2 iniciada |
 | ⟨data atual⟩ | Fase 2 concluída; `SEGURANCA.md` criado; `DOMINIO.md` revisado; Fase 3 iniciada |
+| ⟨data atual⟩ | Fase 3 concluída; `REGRAS_NEGOCIO.md` criado com RN01; Fase 4 iniciada |

@@ -61,9 +61,9 @@ br.edu.ifce.eventif
 |---|---|
 | `docs/ESPECIFICACAO.md` | Requisitos destilados do trabalho (fonte de verdade) |
 | `docs/PROGRESSO.md` | Estado atual, checklist de fases, commits-chave |
-| `docs/DOMINIO.md` | Referência das entidades *(criar após a Fase 1)* |
-| `docs/SEGURANCA.md` | Mapa RS01–RS07 → onde estão implementados *(após Fase 2)* |
-| `docs/REGRAS_NEGOCIO.md` | Mapa RN01–RN07 → classe/método *(após Fase 5)* |
+| `docs/DOMINIO.md` | Referência das entidades |
+| `docs/SEGURANCA.md` | Mapa RS01–RS07 → onde estão implementados |
+| `docs/REGRAS_NEGOCIO.md` | Mapa RN01–RN07 → classe/método |
 | `docs/PROMPTS/prompt-NN.md` | Prompt de cada fase, arquivado |
 
 ## Armadilhas conhecidas (não cair de novo)

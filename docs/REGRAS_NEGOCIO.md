@@ -1,0 +1,115 @@
+# REGRAS_NEGOCIO.md — EventIF
+
+Mapa de RN01 a RN07. Toda regra de negócio vive na camada service (RT01). Em conflito com o código, o código vence.
+
+RN01 implementada (Fase 3). RN02–RN07 pendentes.
+
+## Tabela mestre
+
+| RN | Descrição curta | Status | Onde implementada | Coberta por teste |
+|---|---|---|---|---|
+| RN01 | Email do usuário é único | ✅ | `UsuarioService.cadastrar` + `Usuario.email` (`unique = true`) | `UsuarioServiceTest.cadastrarComEmailDuplicadoLancaBusinessException` · `UsuarioServiceTest.cadastrarComEmailEmCaixaAltaNormalizaParaMinusculas` |
+| RN02 | Evento: `dataFim >= dataInicio`; atividade: `fim > inicio` e dentro do período do evento | ⏳ (Fase 5/6) | `EventoService` / `AtividadeService` | — |
+| RN03 | Só aceita inscrição em atividade de evento `PUBLICADO` | ⏳ (Fase 7) | `InscricaoService.inscrever` | — |
+| RN04 | Participante não pode se inscrever duas vezes na mesma atividade | ⏳ (Fase 7) | `InscricaoService.inscrever` + `uk_inscricao_usuario_atividade` | — |
+| RN05 | Sem inscrição em atividade com vagas esgotadas | ⏳ (Fase 7) | `InscricaoService.inscrever` | — |
+| RN06 | Cancelamento só antes do início da atividade | ⏳ (Fase 7) | `InscricaoService.cancelar` | — |
+| RN07 | Certificado só para evento `ENCERRADO` e com presença em ≥ 1 atividade | ⏳ (Fase 8) | `CertificadoService` / `InscricaoService` | — |
+
+## Detalhamento
+
+### RN01 — Email único ✅
+
+**Descrição:** duas contas não podem ter o mesmo email.
+
+**Onde implementada (defesa em profundidade):**
+- **Banco:** `Usuario.email` com `@Column(unique = true)` — o schema rejeita duplicata mesmo que o service falhe.
+- **Service:** `UsuarioService.cadastrar` chama `existsByEmail` antes de salvar e lança `BusinessException` com mensagem amigável.
+- **Service (rede de segurança):** `DataIntegrityViolationException` é capturada e relançada como `BusinessException` — cobre race condition entre dois cadastros simultâneos.
+
+**Normalização:** o email é convertido para minúsculas e sofre trim antes de qualquer verificação. Sem isso, `Admin@x.com` e `admin@x.com` coexistiriam.
+
+**Como testar:**
+- Unitário: `UsuarioServiceTest.cadastrarComEmailDuplicadoLancaBusinessException`
+- Unitário: `UsuarioServiceTest.cadastrarComEmailEmCaixaAltaNormalizaParaMinusculas`
+- Manual: submeter `/cadastro` com email já existente → mensagem "Já existe uma conta com este email" no campo email
+
+**O que NÃO fazer:**
+- Validar duplicidade no controller (viola RT01).
+- Confiar só no `unique` do banco — a mensagem que o Postgres devolve é ilegível para o usuário.
+- Esquecer o `toLowerCase()` — o `unique` é case-sensitive.
+
+---
+
+### RN02 — Datas (⏳ Fase 5 / Fase 6)
+
+**Descrição:** evento `dataFim >= dataInicio`; atividade `fim > inicio` e dentro do período do evento.
+
+**Onde será implementada:** `EventoService` (Fase 5, validação de formulário) e `AtividadeService` (Fase 6, validação contextual — a atividade precisa estar dentro do evento pai).
+
+**Como testar (previsto):** formulário de evento com `dataFim < dataInicio` → mensagem no campo; formulário de atividade fora do período do evento → mensagem no campo.
+
+---
+
+### RN03 — Inscrição em evento PUBLICADO (⏳ Fase 7)
+
+**Descrição:** só aceita inscrição em atividade de evento `PUBLICADO`.
+
+**Onde será implementada:** `InscricaoService.inscrever`.
+
+**Como testar (previsto):** tentar inscrever-se em atividade de evento `RASCUNHO` ou `ENCERRADO` → mensagem clara.
+
+---
+
+### RN04 — Sem inscrição duplicada (⏳ Fase 7)
+
+**Descrição:** participante não pode se inscrever duas vezes na mesma atividade.
+
+**Onde será implementada:** `InscricaoService.inscrever`, apoiada pela constraint `uk_inscricao_usuario_atividade`.
+
+**Como testar (previsto):** segunda inscrição na mesma atividade → mensagem clara; tentativa concorrente → `BusinessException` em vez de erro de banco cru.
+
+---
+
+### RN05 — Sem inscrição com vagas esgotadas (⏳ Fase 7)
+
+**Descrição:** sem inscrição em atividade com vagas esgotadas.
+
+**Onde será implementada:** `InscricaoService.inscrever`, contando via `InscricaoRepository.countByAtividadeId` contra `Atividade.vagas`.
+
+**Como testar (previsto):** inscrever até encher as vagas; a próxima tentativa → mensagem clara.
+
+---
+
+### RN06 — Cancelamento só antes do início (⏳ Fase 7)
+
+**Descrição:** cancelamento só antes do início da atividade.
+
+**Onde será implementada:** `InscricaoService.cancelar`, comparando `Atividade.inicio` com `LocalDateTime.now()`.
+
+**Como testar (previsto):** cancelar inscrição de atividade já iniciada → mensagem clara.
+
+---
+
+### RN07 — Certificado só para evento ENCERRADO com presença (⏳ Fase 8)
+
+**Descrição:** certificado só existe para evento `ENCERRADO` e se o participante tiver presença em ≥ 1 atividade.
+
+**Onde será implementada:** `CertificadoService` (ou consulta equivalente no `InscricaoService`), verificando `Evento.status == ENCERRADO` e `Inscricao.presente == true`.
+
+**Como testar (previsto):** abrir `/certificado/{eventoId}` antes do encerramento → negado; evento encerrado sem presença → negado; com presença → página renderiza.
+
+## Princípios
+
+- Toda RN vive no service (RT01).
+- RN violada → `BusinessException` com mensagem clara ao usuário.
+- Controller só captura `BusinessException` e traduz (BindingResult ou flash attribute).
+- Quando a mesma regra existe no banco (unique, foreign key), manter AMBAS — defesa em profundidade.
+- Regras de formato (tamanho, obrigatoriedade, email válido) vão em Bean Validation no DTO; regras de negócio (contexto, estado) vão no service.
+
+## Notas de arguição
+
+- **Por que RN01 está em dois lugares (banco + service)?** Banco garante a invariante contra concorrência; service garante mensagem legível ao usuário antes de chegar ao SQL.
+- **Por que `BusinessException` e não `IllegalArgumentException`?** Separa falhas previstas de negócio de erros de programação; o controller captura só `BusinessException` e sabe que pode exibir a mensagem ao usuário.
+- **O que acontece se dois cadastros simultâneos com o mesmo email?** Ambos passam pelo `existsByEmail`, mas o `unique` do banco barra o segundo `save`; o `DataIntegrityViolationException` é relançado como `BusinessException` — usuário recebe a mesma mensagem amigável.
+- **Por que normalizar para minúsculas é regra de negócio (não de formato)?** Formato é "tem arroba e ponto"; normalização define a identidade lógica do usuário (unicidade por email), que é semântica de negócio.

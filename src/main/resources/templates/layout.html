@@ -22,6 +22,9 @@
                 <a sec:authorize="isAnonymous()" class="nav-link"
                    th:href="@{/login}">Entrar</a>
 
+                <a sec:authorize="isAnonymous()" class="nav-link"
+                   th:href="@{/cadastro}">Cadastrar</a>
+
                 <a sec:authorize="hasRole('PARTICIPANTE')" class="nav-link"
                    th:href="@{/minhas-inscricoes}">Minhas inscrições</a>
 
