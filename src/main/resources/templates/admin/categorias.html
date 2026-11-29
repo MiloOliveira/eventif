@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Categorias')}"></head>
+<body>
+  <header th:replace="~{fragments/layout :: header}"></header>
+  <div th:replace="~{fragments/layout :: flash}"></div>
+
+  <main class="container mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <h1 class="h3">Categorias</h1>
+      <div>
+        <a th:href="@{/admin/usuarios}" class="btn btn-outline-secondary me-2">Usuários</a>
+        <a th:href="@{/admin/categorias/novo}" class="btn btn-primary">Nova categoria</a>
+      </div>
+    </div>
+
+    <div th:if="${#lists.isEmpty(categorias)}" class="alert alert-info">
+      Nenhuma categoria cadastrada.
+    </div>
+
+    <table th:unless="${#lists.isEmpty(categorias)}" class="table table-striped">
+      <thead>
+        <tr>
+          <th>Nome</th>
+          <th class="text-end">Ações</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr th:each="c : ${categorias}">
+          <td th:text="${c.nome}">Workshop</td>
+          <td class="text-end">
+            <a th:href="@{/admin/categorias/{id}/editar(id=${c.id})}"
+               class="btn btn-sm btn-outline-primary me-1">Editar</a>
+            <form th:action="@{/admin/categorias/{id}/excluir(id=${c.id})}"
+                  method="post" class="d-inline"
+                  onsubmit="return confirm('Excluir a categoria &quot;' + this.dataset.nome + '&quot;?');"
+                  th:attr="data-nome=${c.nome}">
+              <button type="submit" class="btn btn-sm btn-outline-danger">Excluir</button>
+            </form>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </main>
+
+  <footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

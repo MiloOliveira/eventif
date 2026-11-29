@@ -20,6 +20,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import br.edu.ifce.eventif.domain.entity.Perfil;
 import br.edu.ifce.eventif.domain.entity.Usuario;
 import br.edu.ifce.eventif.dto.CadastroForm;
+import br.edu.ifce.eventif.repository.EventoRepository;
 import br.edu.ifce.eventif.repository.PerfilRepository;
 import br.edu.ifce.eventif.repository.UsuarioRepository;
 import br.edu.ifce.eventif.service.exception.BusinessException;
@@ -35,6 +36,9 @@ class UsuarioServiceTest {
 
     @Mock
     private PasswordEncoder passwordEncoder;
+
+    @Mock
+    private EventoRepository eventoRepository;
 
     @InjectMocks
     private UsuarioService usuarioService;
@@ -99,5 +103,36 @@ class UsuarioServiceTest {
         ArgumentCaptor<Usuario> captor = ArgumentCaptor.forClass(Usuario.class);
         verify(usuarioRepository).save(captor.capture());
         assertEquals("fulano@teste.com", captor.getValue().getEmail());
+    }
+
+    @Test
+    void concederOrganizadorEmUsuarioAdminLancaBusinessException() {
+        Usuario admin = new Usuario("Admin", "admin@teste.com", "hash");
+        admin.setAtivo(true);
+        Perfil perfilAdmin = new Perfil("ROLE_ADMIN");
+        admin.getPerfis().add(perfilAdmin);
+
+        when(usuarioRepository.findById(1L)).thenReturn(Optional.of(admin));
+
+        assertThrows(BusinessException.class,
+                () -> usuarioService.concederOrganizador(1L));
+
+        verify(usuarioRepository, never()).save(any());
+    }
+
+    @Test
+    void removerOrganizadorComEventosLancaBusinessException() {
+        Usuario org = new Usuario("Org", "org@teste.com", "hash");
+        org.setAtivo(true);
+        Perfil perfilOrg = new Perfil("ROLE_ORGANIZADOR");
+        org.getPerfis().add(perfilOrg);
+
+        when(usuarioRepository.findById(2L)).thenReturn(Optional.of(org));
+        when(eventoRepository.existsByOrganizadorId(2L)).thenReturn(true);
+
+        assertThrows(BusinessException.class,
+                () -> usuarioService.removerOrganizador(2L));
+
+        verify(usuarioRepository, never()).save(any());
     }
 }

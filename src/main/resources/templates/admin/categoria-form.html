@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(${editando} ? 'Editar categoria' : 'Nova categoria')}"></head>
+<body>
+  <header th:replace="~{fragments/layout :: header}"></header>
+  <div th:replace="~{fragments/layout :: flash}"></div>
+
+  <main class="container" style="max-width: 480px; margin-top: 2rem;">
+    <h1 class="h3 mb-3"
+        th:text="${editando} ? 'Editar categoria' : 'Nova categoria'">Nova categoria</h1>
+
+    <form th:action="${editando} ? @{/admin/categorias/{id}(id=${categoriaId})} : @{/admin/categorias}"
+          th:object="${categoriaForm}" method="post">
+
+      <div class="mb-3">
+        <label for="nome" class="form-label">Nome</label>
+        <input type="text" id="nome" class="form-control"
+               th:field="*{nome}">
+        <div class="text-danger small" th:if="${#fields.hasErrors('nome')}"
+             th:errors="*{nome}"></div>
+      </div>
+
+      <div class="d-flex gap-2">
+        <button type="submit" class="btn btn-primary"
+                th:text="${editando} ? 'Salvar' : 'Criar'">Criar</button>
+        <a th:href="@{/admin/categorias}" class="btn btn-outline-secondary">Cancelar</a>
+      </div>
+    </form>
+  </main>
+
+  <footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

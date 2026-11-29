@@ -2,7 +2,7 @@
 
 Mapa de RN01 a RN07. Toda regra de negócio vive na camada service (RT01). Em conflito com o código, o código vence.
 
-RN01 implementada (Fase 3). RN02–RN07 pendentes.
+RN01 implementada (Fase 3). RN02–RN07 pendentes. Regras locais de admin implementadas (Fase 4).
 
 ## Tabela mestre
 
@@ -15,6 +15,11 @@ RN01 implementada (Fase 3). RN02–RN07 pendentes.
 | RN05 | Sem inscrição em atividade com vagas esgotadas | ⏳ (Fase 7) | `InscricaoService.inscrever` | — |
 | RN06 | Cancelamento só antes do início da atividade | ⏳ (Fase 7) | `InscricaoService.cancelar` | — |
 | RN07 | Certificado só para evento `ENCERRADO` e com presença em ≥ 1 atividade | ⏳ (Fase 8) | `CertificadoService` / `InscricaoService` | — |
+| RL01 | Nome único de categoria | ✅ | CategoriaService.criar/editar | CategoriaServiceTest.criarComNomeDuplicadoLancaBusinessException |
+| RL02 | Categoria com eventos não exclui | ✅ | CategoriaService.excluir | CategoriaServiceTest.excluirCategoriaComEventosLancaBusinessException |
+| RL03 | Admin não vira organizador | ✅ | UsuarioService.concederOrganizador | UsuarioServiceTest.concederOrganizadorEmUsuarioAdminLancaBusinessException |
+| RL04 | Organizador com eventos não rebaixa | ✅ | UsuarioService.removerOrganizador | UsuarioServiceTest.removerOrganizadorComEventosLancaBusinessException |
+| RL05 | Promoção é aditiva | ✅ | UsuarioService.concederOrganizador | (coberto indiretamente por UsuarioServiceTest) |
 
 ## Detalhamento
 
@@ -107,9 +112,44 @@ RN01 implementada (Fase 3). RN02–RN07 pendentes.
 - Quando a mesma regra existe no banco (unique, foreign key), manter AMBAS — defesa em profundidade.
 - Regras de formato (tamanho, obrigatoriedade, email válido) vão em Bean Validation no DTO; regras de negócio (contexto, estado) vão no service.
 
+### Regras locais de administração (Fase 4) ✅
+
+Regras que não estão na numeração RN01–RN07 do PDF, mas são necessárias para integridade do CRUD administrativo.
+
+**RL01 — Nome único de categoria** ✅
+- Onde: `CategoriaService.criar` e `CategoriaService.editar`
+- Defesa em profundidade: `Categoria.nome` tem `@Column(unique = true)` no banco, mas o service verifica antes e produz mensagem amigável.
+- Teste: `CategoriaServiceTest.criarComNomeDuplicadoLancaBusinessException`
+
+**RL02 — Categoria com eventos não pode ser excluída** ✅
+- Onde: `CategoriaService.excluir`
+- Mecanismo: `eventoRepository.countByCategoriaId(id)` > 0 → lança `BusinessException` com a contagem na mensagem.
+- Por que: sem cascade em `Categoria.eventos` (decisão da Fase 1), deletar sem checagem geraria `DataIntegrityViolationException` ilegível. Preferimos mensagem clara e bloqueio.
+- Teste: `CategoriaServiceTest.excluirCategoriaComEventosLancaBusinessException`
+
+**RL03 — Admin não pode ser organizador** ✅
+- Onde: `UsuarioService.concederOrganizador`
+- Mecanismo: se o usuário tem `ROLE_ADMIN`, lança `BusinessException`.
+- Por que: matriz de acesso do PDF separa explicitamente as duas funções. Admin não cria/edita eventos.
+- UI: botão "Tornar organizador" oculto para admins na tela `/admin/usuarios` (defesa em profundidade).
+- Teste: `UsuarioServiceTest.concederOrganizadorEmUsuarioAdminLancaBusinessException`
+
+**RL04 — Organizador com eventos não pode ser rebaixado** ✅
+- Onde: `UsuarioService.removerOrganizador`
+- Mecanismo: `eventoRepository.existsByOrganizadorId(id)` → lança `BusinessException`.
+- Por que: evita eventos órfãos (sem organizador que os gerencie).
+- Teste: `UsuarioServiceTest.removerOrganizadorComEventosLancaBusinessException`
+
+**RL05 — Promoção é aditiva** ✅
+- Onde: `UsuarioService.concederOrganizador`
+- Mecanismo: adiciona `ROLE_ORGANIZADOR` ao Set de perfis, sem remover `ROLE_PARTICIPANTE`. Usuário híbrido vê "Minhas inscrições" e "Meus eventos".
+- Por que: o PDF diz "conceder ou retirar o perfil de organizador" (aditivo). Rebaixamento é a operação inversa — só remove `ROLE_ORGANIZADOR`.
+
 ## Notas de arguição
 
 - **Por que RN01 está em dois lugares (banco + service)?** Banco garante a invariante contra concorrência; service garante mensagem legível ao usuário antes de chegar ao SQL.
 - **Por que `BusinessException` e não `IllegalArgumentException`?** Separa falhas previstas de negócio de erros de programação; o controller captura só `BusinessException` e sabe que pode exibir a mensagem ao usuário.
 - **O que acontece se dois cadastros simultâneos com o mesmo email?** Ambos passam pelo `existsByEmail`, mas o `unique` do banco barra o segundo `save`; o `DataIntegrityViolationException` é relançado como `BusinessException` — usuário recebe a mesma mensagem amigável.
 - **Por que normalizar para minúsculas é regra de negócio (não de formato)?** Formato é "tem arroba e ponto"; normalização define a identidade lógica do usuário (unicidade por email), que é semântica de negócio.
+- **Por que bloquear em vez de cascade?** cascade em Categoria apagaria eventos em cascata, o que é catastrófico em produção (perda de dados); bloqueio força o admin a decidir.
+- **Por que promoção aditiva?** o PDF separa as funções de admin e organizador, mas um usuário pode legitimamente ser participante E organizador ao mesmo tempo.

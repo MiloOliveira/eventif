@@ -5,7 +5,7 @@ Estado do projeto, fase a fase. **Atualizar ao final de cada fase concluída.**
 
 ## Resumo
 
-- **Fase atual:** 4 (Admin: CRUD de Categoria + gestão de usuários)
+- **Fase atual:** 5 (Eventos do organizador)
 - **Último commit:** ⟨rodar `git log --oneline -1`⟩
 - **Prazo de entrega:** 03/12/2026
 - **Tag de entrega:** ⟨a criar ao final⟩
@@ -20,8 +20,8 @@ Convenção: ✅ concluída · 🔄 em andamento · ⏳ pendente
 - [x] Fase 1 — Modelo de domínio + repositórios
 - [x] Fase 2 — Segurança (SecurityConfig + UserDetailsService + DataInitializer de perfis/admin)
 - [x] Fase 3 — Cadastro público + Login/Logout customizados
-- [🔄] Fase 4 — Admin: CRUD de Categoria + gestão de usuários
-- [ ] Fase 5 — Eventos do organizador (CRUD, publicar, encerrar)
+- [x] Fase 4 — Admin: CRUD de Categoria + gestão de usuários
+- [🔄] Fase 5 — Eventos do organizador (CRUD, publicar, encerrar)
 - [ ] Fase 6 — Atividades + registro de presença
 - [ ] Fase 7 — Inscrições do participante + **testes EX04 (RN03/RN04/RN05)**
 - [ ] Fase 8 — Minhas inscrições + Certificado
@@ -190,20 +190,69 @@ era esperado.
 
 ---
 
-### Fase 4 — Admin: Categorias + Gestão de usuários 🔄
+### Fase 4 — Admin: Categorias + Gestão de usuários ✅
 
-**Escopo planejado (RF03, RF04):**
-- CRUD completo de Categoria (nome único, sem remoção se tiver eventos)
-- Listagem de usuários paginada
-- Conceder/retirar `ROLE_ORGANIZADOR` (sem remover se usuário tem eventos)
-- Telas: categorias + usuários (podem ser 2 templates ou 1 com abas)
-- Teste automatizado de CategoriaService
+**Entregue:**
+- `CategoriaForm` (DTO) com `@NotBlank`/`@Size`
+- `CategoriaService`: listar/buscar/paraForm/criar/editar/excluir;
+  RL01 (nome único), RL02 (exclusão bloqueada com eventos)
+- `UsuarioService` estendido: `listar` (ordenado por nome),
+  `concederOrganizador` (RL03 + RL05), `removerOrganizador` (RL04)
+- `EventoRepository`: `countByCategoriaId`, `existsByOrganizadorId`
+- `AdminCategoriaController` (`/admin/categorias`) e
+  `AdminUsuarioController` (`/admin/usuarios`) — 2 telas separadas
+- 3 templates: `admin/categorias.html`, `admin/categoria-form.html`
+  (reutilizado para criar/editar), `admin/usuarios.html`
+- Botão "Tornar/Retirar organizador" exibido condicionalmente
+  (admin sem botão, organizador com botão de retirar)
+- `CategoriaServiceTest` (3 testes) + 2 testes novos em `UsuarioServiceTest`
+- `docs/REGRAS_NEGOCIO.md` ganhou seção "Regras locais de administração"
+  com RL01–RL05 documentadas e testadas
+
+**Validação executada:**
+- `mvn test` → `DominioSmokeTest`, `SegurancaSmokeTest`,
+  `UsuarioServiceTest` (5 testes), `CategoriaServiceTest` (3 testes) verdes
+- Login como admin → header "Admin" → `/admin/categorias` lista
+- Criar/editar/excluir categoria vazia → funciona
+- Excluir categoria com evento → mensagem "Categoria tem N evento(s)"
+- `/admin/usuarios` lista todos; admin vê a si mesmo sem botão de toggle
+- Promover usuário via `/cadastro` → botão vira "Retirar organizador"
+- Login do promovido → header mostra "Meus eventos" + "Minhas inscrições"
+- DBeaver: `usuario_perfil` do promovido tem 2 linhas
+- CSRF: `POST /admin/categorias` sem token → 403
+- Commit `Fase 4: admin (categorias + usuários)`
+
+**Desvios do plano:** nenhum.
+
+**Decisões reveladas durante a execução:**
+- 2 telas separadas em vez de 1 com abas — critério "10 telas" do PDF
+  fica sobrecumprido (12 telas) e a navegação é direta por URL
+- `th:if="${!u.perfis.![nome].contains('ROLE_ADMIN') ...}"` — a
+  expressão mapeia Set<Perfil> para List<String> antes do `.contains()`
+  (não usar `#lists.contains` direto no Set)
+- Confirmação de exclusão via `onsubmit` com `data-nome` — evita
+  injeção de nome de categoria no JS
+- `EventoRepository` ganhou 2 métodos derivados que serão
+  reutilizados nas Fases 5–6
+
+---
+
+### Fase 5 — Eventos do organizador 🔄
+
+**Escopo planejado (RF05, RF06, RN02 — parte evento):**
+- CRUD de eventos próprios; evento nasce em RASCUNHO
+- Publicar e encerrar evento
+- Validação RN02 (dataFim >= dataInicio) no service
+- Checagem de dono (RS05): trocar id na URL do evento alheio → 403
+- Telas: `organizador/eventos.html` (meus eventos) e
+  `organizador/evento-form.html`
+- Teste `EventoServiceTest`
 
 **Critério de aceite planejado:**
-- Admin cria/edita/exclui categoria
-- Categoria com evento não pode ser excluída (mensagem amigável)
-- Promover/rebaixar usuário; usuário promovido vê menu de organizador após relogin
-- Teste `CategoriaServiceTest` verde
+- Organizador cria/edita apenas os próprios eventos
+- Organizador A acessa `/organizador/eventos/{id-de-B}/editar` → 403
+- Publicar (RASCUNHO→PUBLICADO) e encerrar (PUBLICADO→ENCERRADO)
+- `EventoServiceTest` cobrindo RN02 e RS05
 
 ---
 
@@ -211,7 +260,6 @@ era esperado.
 
 Não iniciadas. Prompts serão arquivados em `docs/PROMPTS/prompt-NN.md` conforme execução.
 
-- Fase 5 — Eventos (RF05, RF06, RN02)
 - Fase 6 — Atividades + presença (RF07, RF08)
 - Fase 7 — Inscrições + testes EX04 (RF09–RF12, RN03–RN06)
 - Fase 8 — Minhas inscrições + certificado (RF13, RF14, RN07)
@@ -227,10 +275,10 @@ Só depois que todas as obrigatórias estiverem verdes.
 
 ## Próximos passos imediatos
 
-1. Executar `docs/PROMPTS/prompt-04.md` (Fase 4)
-2. Validar critérios de aceite da Fase 4
-3. Atualizar `PROGRESSO.md` (Fase 4 → ✅, Fase 5 → 🔄)
-4. Arquivar `docs/PROMPTS/prompt-04.md`
+1. Executar `docs/PROMPTS/prompt-05.md` (Fase 5)
+2. Validar critérios de aceite da Fase 5
+3. Atualizar `PROGRESSO.md` (Fase 5 → ✅, Fase 6 → 🔄)
+4. Arquivar `docs/PROMPTS/prompt-05.md`
 
 ## Ambiente local
 
@@ -249,7 +297,8 @@ Só depois que todas as obrigatórias estiverem verdes.
 - **Script de auditoria do banco:** `docs/verificacao-banco.sql`
 - **Referência de domínio:** `docs/DOMINIO.md` *(pendente — criar antes da Fase 2)*
 - **Mapa de segurança:** `docs/SEGURANCA.md` (criado no encerramento da Fase 2)
-- **Mapa de regras de negócio:** `docs/REGRAS_NEGOCIO.md` (RN01 na Fase 3)
+- **Mapa de regras de negócio:** `docs/REGRAS_NEGOCIO.md`
+  (RN01 + RL01–RL05 implementadas)
 - **Entrega:** tag final no Git + link no ambiente da disciplina — prazo **03/12/2026**
 
 ## Histórico de atualizações
@@ -260,3 +309,4 @@ Só depois que todas as obrigatórias estiverem verdes.
 | ⟨data atual⟩ | Fase 1 concluída; `compose.yaml` corrigido; Fase 2 iniciada |
 | ⟨data atual⟩ | Fase 2 concluída; `SEGURANCA.md` criado; `DOMINIO.md` revisado; Fase 3 iniciada |
 | ⟨data atual⟩ | Fase 3 concluída; `REGRAS_NEGOCIO.md` criado com RN01; Fase 4 iniciada |
+| ⟨data atual⟩ | Fase 4 concluída; `REGRAS_NEGOCIO.md` ganhou RL01–RL05; Fase 5 iniciada |
