@@ -1,5 +1,10 @@
 package br.edu.ifce.eventif.domain.entity;
 
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+
 import br.edu.ifce.eventif.domain.enums.StatusEvento;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
@@ -14,11 +19,6 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
-
-import java.time.LocalDate;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Objects;
 
 @Entity
 @Table(name = "evento")
@@ -58,7 +58,7 @@ public class Evento {
     @OneToMany(mappedBy = "evento", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
     private List<Atividade> atividades = new ArrayList<>();
 
-    protected Evento() {
+    public Evento() {
     }
 
     public Long getId() {

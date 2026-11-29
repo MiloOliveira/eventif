@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Acesso negado')}"></head>
+<body>
+  <header th:replace="~{fragments/layout :: header}"></header>
+
+  <main class="container" style="max-width: 520px; margin-top: 4rem; text-align: center;">
+    <h1 class="display-5 mb-3">403</h1>
+    <h2 class="h4 mb-3">Acesso negado</h2>
+    <p class="lead">
+      Você não tem permissão para acessar este recurso.
+    </p>
+    <a th:href="@{/}" class="btn btn-primary mt-3">Voltar para a home</a>
+  </main>
+
+  <footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

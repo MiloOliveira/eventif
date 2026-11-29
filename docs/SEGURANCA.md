@@ -2,19 +2,19 @@
 
 Mapa RS01–RS07. Em conflito com o código, o código vence; em conflito com `docs/ESPECIFICACAO.md`, este vence.
 
-Fase atual: 2. RS05 e RS06 têm implementação prevista para fases futuras — ver seção Pendências.
+RS01–RS05 e RS07 implementados. RS06 pendente (Fase 7).
 
 ## Status geral
 
-| ID | Descrição curta | Status | Fase |
-|---|---|---|---|
-| RS01 | `SecurityFilterChain` com login próprio | ✅ implementado | 2 |
-| RS02 | `UserDetailsService` carrega do banco por email | ✅ implementado | 2 |
-| RS03 | Senhas com `BCryptPasswordEncoder` | ✅ implementado | 2 |
-| RS04 | Regras por URL (público / organizador / admin / autenticado) | ✅ implementado | 2 |
-| RS05 | Organizador só altera os próprios eventos — 403 ao trocar `id` | ⏳ previsto | 5 |
-| RS06 | Participante só vê/cancela as próprias inscrições | ⏳ previsto | 7 |
-| RS07 | Menus por perfil com `sec:authorize` + admin criado na subida | ✅ implementado | 2 |
+| ID | Descrição curta | Status | Onde implementado | Como testar | Fase |
+|---|---|---|---|---|---|
+| RS01 | `SecurityFilterChain` com login próprio | ✅ | `SecurityConfig#securityFilterChain` + `LoginController#login` + `templates/login.html` | `GET /login` → 200; login válido → header; logout → 302 `/?logout` | 2 |
+| RS02 | `UserDetailsService` carrega do banco por email | ✅ | `UsuarioDetailsService#loadUserByUsername` + `UsuarioRepository#findByEmail` (`@EntityGraph`) | Login com email cadastrado → autentica; inexistente → 302 `/login?error` | 2 |
+| RS03 | Senhas com `BCryptPasswordEncoder` | ✅ | `SecurityConfig#passwordEncoder` + `DaoAuthenticationProvider` + `DataInitializer` | `SELECT senha FROM usuario` → prefixo `$2a$`/`$2b$` | 2 |
+| RS04 | Regras por URL (público / organizador / admin / autenticado) | ✅ | `SecurityConfig#securityFilterChain` | `/` público; `/admin/**` só admin; `/organizador/**` só organizador; 403 ao trocar | 2 |
+| RS05 | Organizador só altera os próprios eventos — 403 ao trocar `id` | ✅ | `EventoService.buscarDoOrganizador` + `AcessoNegadoException` + `templates/error/403.html` | organizador A acessa `/organizador/eventos/{id-de-B}/editar` → 403 (página amigável) | 5 |
+| RS06 | Participante só vê/cancela as próprias inscrições | ⏳ | (previsto) `InscricaoService` | testar a partir da Fase 7 | 7 |
+| RS07 | Menus por perfil com `sec:authorize` + admin criado na subida | ✅ | `templates/fragments/layout.html` + `DataInitializer#run` | Header por perfil; `SELECT * FROM usuario` mostra admin; idempotente | 2 |
 
 ## Requisitos
 
@@ -107,19 +107,51 @@ Fase atual: 2. RS05 e RS06 têm implementação prevista para fases futuras — 
 
 ---
 
-### RS05 — Organizador só altera os próprios eventos
+### RS05 — Dono do evento ✅
 
-**Requisito:** Organizador só altera os próprios eventos — trocar `id` na URL resulta em 403.
+**Descrição:** organizador só altera os próprios eventos. Trocar o
+`id` na URL de um recurso alheio resulta em **HTTP 403**.
 
-**Onde está implementado:**
-Será implementado na Fase 5. Hoje, apenas a proteção de URL `/organizador/**` → `hasRole("ORGANIZADOR")` (RS04) existe. A checagem de dono (comparar `evento.organizador` com o usuário da sessão) virá no `EventoService`.
+**Onde implementado:**
+- `EventoService.buscarDoOrganizador(Long id, Long organizadorId)`:
+  busca por `findById`, compara `evento.getOrganizador().getId()` com
+  `organizadorId`; se diferentes, lança `AcessoNegadoException`.
+- `AcessoNegadoException extends RuntimeException` com
+  `@ResponseStatus(HttpStatus.FORBIDDEN)` — Spring mapeia para 403
+  automaticamente.
+- `templates/error/403.html` — página amigável com mensagem
+  "Você não tem permissão para acessar este recurso".
+- `OrganizadorEventoController`: **não captura** `AcessoNegadoException`.
+  Só captura `BusinessException`. Se capturasse, viraria 302 (flash +
+  redirect), violando RS05.
 
-**Como testar manualmente:**
-Teste disponível a partir da Fase 5.
+**Como o usuário chega ao service:**
+- `@AuthenticationPrincipal UsuarioUserDetails principal` no controller
+- `principal.getUsuario().getId()` é o id da sessão
+- **Nunca** vem do formulário (defesa contra mass assignment)
 
-**O que a arguição vai cobrar:**
-- Por que a checagem de dono vive no `service` e não no controller.
-- Por que trocar `id` na URL de recurso alheio deve dar 403 (não 404, não 500).
+**Por que `findById` + comparação, e não `findByIdAndOrganizadorId`:**
+- `findByIdAndOrganizadorId` retornaria vazio em dois casos
+  (não existe / é de outro) e você não conseguiria distinguir
+  "não encontrado" de "acesso negado" para a mensagem.
+- Comparar após buscar permite mensagens distintas — e simplifica
+  o teste unitário com Mockito (mocka `findById` só).
+
+**Como testar:**
+- Unitário: `EventoServiceTest.buscarDoOrganizadorComOrganizadorDiferenteLancaAcessoNegadoException`
+- Manual: criar organizador B, criar evento como B, logar como A,
+  acessar `/organizador/eventos/{id-de-B}/editar` → 403
+
+**Cobertura por operação (todas começam com `buscarDoOrganizador`):**
+- `paraForm` (GET edição)
+- `editar` (POST edição)
+- `publicar` (POST)
+- `encerrar` (POST)
+
+**O que NÃO fazer:**
+- `@PreAuthorize` no controller (SpEL complexo, dificulta arguição).
+- Confiar em esconder o botão "Editar" na UI — é defesa em camada
+  de apresentação, não de servidor.
 
 ---
 
@@ -164,6 +196,14 @@ Teste disponível a partir da Fase 7.
 
 - `SegurancaSmokeTest` — 7 métodos cobrindo RS04 e o encadeamento RS01/RS02 (`@SpringBootTest` + `@AutoConfigureMockMvc` + `@ActiveProfiles("test")`). Verifica: home pública; `/admin/**` e `/organizador/**` redirecionam sem autenticação; `ROLE_ADMIN` passa em `/admin/**` mas recebe 403 em `/organizador/**`; `ROLE_PARTICIPANTE` recebe 403 em `/admin/**`.
 - `DominioSmokeTest` (Fase 1) — garante que o contexto JPA sobe com `@ActiveProfiles("test")`; indiretamente confirma que o `@Profile("!test")` do `DataInitializer` está funcionando (senão o seed criaria linhas e os `count()` não seriam zero).
+- `EventoServiceTest` (Fase 5) — 4 métodos cobrindo RN02 e RS05.
+
+## Cobertura de testes
+
+| Teste | RS coberto | O que valida |
+|---|---|---|
+| `SegurancaSmokeTest` (7 métodos) | RS01, RS02, RS04, RS07 | Login, redirects, matriz de autorização |
+| `EventoServiceTest.buscarDoOrganizadorComOrganizadorDiferenteLancaAcessoNegadoException` | RS05 | Trocar id na URL resulta em AcessoNegadoException (mapeada para 403) |
 
 ## Credenciais de teste
 
@@ -177,7 +217,6 @@ Participante e organizador virão com o seed da Fase 10 (RT04).
 
 | RS | O que falta | Fase | Observação |
 |---|---|---|---|
-| RS05 | Checagem de dono no `EventoService` + `@PreAuthorize` nas rotas `/organizador/**` | 5 | Depende de rotas `/organizador/**` e `@EnableMethodSecurity`. |
 | RS06 | Checagem de dono no `InscricaoService` + `@AuthenticationPrincipal` nas rotas de participante | 7 | Depende das rotas `/minhas-inscricoes` e `/inscricoes/**`. |
 
 ## Links do menu já publicados (e 404s temporários)
@@ -190,8 +229,14 @@ Participante e organizador virão com o seed da Fase 10 (RT04).
 
 Nota: retornam 404 até a fase correspondente — comportamento aceitável durante o desenvolvimento; todas as rotas existirão na entrega final.
 
+## Notas de arguição
+
+- **Por que `AcessoNegadoException` custom em vez de `AccessDeniedException` do Spring?** — previsibilidade (403 direto, sem redirect) e desacoplamento do service do framework.
+- **Como o `@ResponseStatus` funciona?** — o Spring intercepta a exceção que sobe do controller e mapeia para o código HTTP; o `templates/error/403.html` é renderizado automaticamente.
+
 ## Como validar o documento
 
-- `docs/PROGRESSO.md` — seção "Fase 2 — Segurança", bloco "Validação executada" (comandos e resultados).
+- `docs/PROGRESSO.md` — seções "Fase 2 — Segurança" e "Fase 5 — Eventos do organizador", bloco "Validação executada" (comandos e resultados).
 - `SegurancaSmokeTest` — 7 métodos que materializam RS04 (e, por consequência, RS01/RS02/RS03/RS07 no fluxo de login).
-- `mvn test` verde antes do commit da Fase 2.
+- `EventoServiceTest` — método `buscarDoOrganizadorComOrganizadorDiferenteLancaAcessoNegadoException` materializa RS05.
+- `mvn test` verde antes de cada commit de fase.

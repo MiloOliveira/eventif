@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(${editando} ? 'Editar evento' : 'Novo evento')}"></head>
+<body>
+  <header th:replace="~{fragments/layout :: header}"></header>
+  <div th:replace="~{fragments/layout :: flash}"></div>
+
+  <main class="container" style="max-width: 720px; margin-top: 2rem;">
+    <h1 class="h3 mb-3"
+        th:text="${editando} ? 'Editar evento' : 'Novo evento'">Novo evento</h1>
+
+    <form th:action="${editando} ? @{/organizador/eventos/{id}(id=${eventoId})} : @{/organizador/eventos}"
+          th:object="${eventoForm}" method="post">
+
+      <!-- Erros globais do service (capturados no controller como
+           br.reject("erro", mensagem)). Ficam dentro do form porque
+           #fields.* exige o contexto do th:object. -->
+      <div th:if="${#fields.hasGlobalErrors()}" class="alert alert-danger">
+        <p th:each="err : ${#fields.globalErrors()}" th:text="${err}" class="mb-0"></p>
+      </div>
+
+      <div class="mb-3">
+        <label for="titulo" class="form-label">Título</label>
+        <input type="text" id="titulo" class="form-control" th:field="*{titulo}">
+        <div class="text-danger small" th:if="${#fields.hasErrors('titulo')}"
+             th:errors="*{titulo}"></div>
+      </div>
+
+      <div class="mb-3">
+        <label for="descricao" class="form-label">Descrição</label>
+        <textarea id="descricao" rows="4" class="form-control"
+                  th:field="*{descricao}"></textarea>
+        <div class="text-danger small" th:if="${#fields.hasErrors('descricao')}"
+             th:errors="*{descricao}"></div>
+      </div>
+
+      <div class="mb-3">
+        <label for="local" class="form-label">Local</label>
+        <input type="text" id="local" class="form-control" th:field="*{local}">
+        <div class="text-danger small" th:if="${#fields.hasErrors('local')}"
+             th:errors="*{local}"></div>
+      </div>
+
+      <div class="row">
+        <div class="col-md-6 mb-3">
+          <label for="dataInicio" class="form-label">Data de início</label>
+          <input type="date" id="dataInicio" class="form-control"
+                 th:field="*{dataInicio}">
+          <div class="text-danger small" th:if="${#fields.hasErrors('dataInicio')}"
+               th:errors="*{dataInicio}"></div>
+        </div>
+        <div class="col-md-6 mb-3">
+          <label for="dataFim" class="form-label">Data de fim</label>
+          <input type="date" id="dataFim" class="form-control"
+                 th:field="*{dataFim}">
+          <div class="text-danger small" th:if="${#fields.hasErrors('dataFim')}"
+               th:errors="*{dataFim}"></div>
+        </div>
+      </div>
+
+      <div class="text-danger small mb-2" th:if="${#fields.hasErrors('datasValidas')}"
+           th:errors="*{datasValidas}"></div>
+
+      <div class="mb-3">
+        <label for="categoriaId" class="form-label">Categoria</label>
+        <select id="categoriaId" class="form-select" th:field="*{categoriaId}">
+          <option value="">-- Selecione --</option>
+          <option th:each="c : ${categorias}"
+                  th:value="${c.id}"
+                  th:text="${c.nome}">Workshop</option>
+        </select>
+        <div class="text-danger small" th:if="${#fields.hasErrors('categoriaId')}"
+             th:errors="*{categoriaId}"></div>
+      </div>
+
+      <div class="d-flex gap-2">
+        <button type="submit" class="btn btn-primary"
+                th:text="${editando} ? 'Salvar' : 'Criar'">Criar</button>
+        <a th:href="@{/organizador/eventos}" class="btn btn-outline-secondary">Cancelar</a>
+      </div>
+    </form>
+  </main>
+
+  <footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

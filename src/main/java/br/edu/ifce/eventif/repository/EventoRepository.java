@@ -1,5 +1,7 @@
 package br.edu.ifce.eventif.repository;
 
+import java.util.List;
+
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -18,4 +20,9 @@ public interface EventoRepository extends JpaRepository<Evento, Long> {
     long countByCategoriaId(Long categoriaId);
 
     boolean existsByOrganizadorId(Long organizadorId);
+
+    List<Evento> findByOrganizadorIdOrderByDataInicioDesc(Long organizadorId);
+
+    List<Evento> findByOrganizadorIdAndStatusNotOrderByDataInicioDesc(
+            Long organizadorId, StatusEvento status);
 }

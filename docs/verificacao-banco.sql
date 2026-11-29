@@ -103,3 +103,7 @@ FROM information_schema.columns
 WHERE table_schema = 'public'
 GROUP BY table_name
 ORDER BY table_name;
+-- [9] Constraint de status do Evento (após adição de CANCELADO)
+SELECT pg_get_constraintdef(oid) AS definicao
+FROM pg_constraint
+WHERE conname = 'evento_status_check';

@@ -2,14 +2,14 @@
 
 Mapa de RN01 a RN07. Toda regra de negócio vive na camada service (RT01). Em conflito com o código, o código vence.
 
-RN01 implementada (Fase 3). RN02–RN07 pendentes. Regras locais de admin implementadas (Fase 4).
+RN01 implementada (Fase 3). RN02 implementada na parte de evento (Fase 5); parte de atividade pendente (Fase 6). RN03–RN07 pendentes. Regras locais de admin implementadas (Fase 4).
 
 ## Tabela mestre
 
 | RN | Descrição curta | Status | Onde implementada | Coberta por teste |
 |---|---|---|---|---|
 | RN01 | Email do usuário é único | ✅ | `UsuarioService.cadastrar` + `Usuario.email` (`unique = true`) | `UsuarioServiceTest.cadastrarComEmailDuplicadoLancaBusinessException` · `UsuarioServiceTest.cadastrarComEmailEmCaixaAltaNormalizaParaMinusculas` |
-| RN02 | Evento: `dataFim >= dataInicio`; atividade: `fim > inicio` e dentro do período do evento | ⏳ (Fase 5/6) | `EventoService` / `AtividadeService` | — |
+| RN02 | Evento: `dataFim >= dataInicio`; atividade: `fim > inicio` e dentro do período do evento | ✅ (parte evento) + ⏳ (parte atividade) | `EventoService.validarDatas` + `EventoForm.isDatasValidas` (parte evento); pendente para Atividade (Fase 6) | `EventoServiceTest.criarComDataFimAntesDeDataInicioLancaBusinessException` |
 | RN03 | Só aceita inscrição em atividade de evento `PUBLICADO` | ⏳ (Fase 7) | `InscricaoService.inscrever` | — |
 | RN04 | Participante não pode se inscrever duas vezes na mesma atividade | ⏳ (Fase 7) | `InscricaoService.inscrever` + `uk_inscricao_usuario_atividade` | — |
 | RN05 | Sem inscrição em atividade com vagas esgotadas | ⏳ (Fase 7) | `InscricaoService.inscrever` | — |
@@ -46,13 +46,34 @@ RN01 implementada (Fase 3). RN02–RN07 pendentes. Regras locais de admin implem
 
 ---
 
-### RN02 — Datas (⏳ Fase 5 / Fase 6)
+### RN02 — Datas (evento ✅ · atividade ⏳ Fase 6)
 
-**Descrição:** evento `dataFim >= dataInicio`; atividade `fim > inicio` e dentro do período do evento.
+**Descrição:** evento `dataFim >= dataInicio`; atividade `fim > inicio`
+e dentro do período do evento.
 
-**Onde será implementada:** `EventoService` (Fase 5, validação de formulário) e `AtividadeService` (Fase 6, validação contextual — a atividade precisa estar dentro do evento pai).
+**Parte evento (Fase 5) — defesa em profundidade:**
+- DTO: `EventoForm.isDatasValidas()` com `@AssertTrue` — feedback
+  imediato no formulário.
+- Service: `EventoService.validarDatas(form)` — guarda-corpo antes de
+  persistir (chamado por `criar` e `editar`).
+- Por que ambos: o DTO valida a entrada do formulário; o service
+  protege qualquer caller (ex.: testes, futuros consumidores da API).
+- Retorno `true` quando uma data é null: `@NotNull` cobre o vazio;
+  `@AssertTrue` só falha quando ambas preenchidas e `dataFim < dataInicio`.
 
-**Como testar (previsto):** formulário de evento com `dataFim < dataInicio` → mensagem no campo; formulário de atividade fora do período do evento → mensagem no campo.
+**Parte atividade (Fase 6):**
+- `AtividadeService` validará `fim > inicio` **e** o intervalo
+  `[inicio, fim]` estar contido em `[evento.dataInicio, evento.dataFim]`.
+- Pendente.
+
+**Como testar (parte evento):**
+- Unitário: `EventoServiceTest.criarComDataFimAntesDeDataInicioLancaBusinessException`
+- Manual: submeter form com `dataFim < dataInicio` → erro no campo
+
+**O que NÃO fazer:**
+- Validar apenas no DTO (viola RT01).
+- Validar apenas no service (UX ruim — erro só após submit).
+- Usar `@Past`/`@Future` (não é o que o PDF pede).
 
 ---
 
@@ -153,3 +174,5 @@ Regras que não estão na numeração RN01–RN07 do PDF, mas são necessárias 
 - **Por que normalizar para minúsculas é regra de negócio (não de formato)?** Formato é "tem arroba e ponto"; normalização define a identidade lógica do usuário (unicidade por email), que é semântica de negócio.
 - **Por que bloquear em vez de cascade?** cascade em Categoria apagaria eventos em cascata, o que é catastrófico em produção (perda de dados); bloqueio força o admin a decidir.
 - **Por que promoção aditiva?** o PDF separa as funções de admin e organizador, mas um usuário pode legitimamente ser participante E organizador ao mesmo tempo.
+- **Por que RN02 está em dois lugares (DTO + service)?** DTO para UX, service para garantir regra independente de quem chama.
+- **Por que `@AssertTrue` retorna `true` quando uma data é null?** evitar mensagem duplicada no campo vazio (mesmo padrão da Fase 3 com `isSenhasIguais`).

@@ -5,7 +5,7 @@ Estado do projeto, fase a fase. **Atualizar ao final de cada fase concluída.**
 
 ## Resumo
 
-- **Fase atual:** 5 (Eventos do organizador)
+- **Fase atual:** 6 (Atividades + presença)
 - **Último commit:** ⟨rodar `git log --oneline -1`⟩
 - **Prazo de entrega:** 03/12/2026
 - **Tag de entrega:** ⟨a criar ao final⟩
@@ -21,8 +21,8 @@ Convenção: ✅ concluída · 🔄 em andamento · ⏳ pendente
 - [x] Fase 2 — Segurança (SecurityConfig + UserDetailsService + DataInitializer de perfis/admin)
 - [x] Fase 3 — Cadastro público + Login/Logout customizados
 - [x] Fase 4 — Admin: CRUD de Categoria + gestão de usuários
-- [🔄] Fase 5 — Eventos do organizador (CRUD, publicar, encerrar)
-- [ ] Fase 6 — Atividades + registro de presença
+- [x] Fase 5 — Eventos do organizador (CRUD, publicar, encerrar)
+- [🔄] Fase 6 — Atividades + registro de presença
 - [ ] Fase 7 — Inscrições do participante + **testes EX04 (RN03/RN04/RN05)**
 - [ ] Fase 8 — Minhas inscrições + Certificado
 - [ ] Fase 9 — Refinamento de UI (`sec:authorize`, validação por campo, flash)
@@ -237,30 +237,81 @@ era esperado.
 
 ---
 
-### Fase 5 — Eventos do organizador 🔄
+### Fase 5 — Eventos do organizador ✅
 
-**Escopo planejado (RF05, RF06, RN02 — parte evento):**
-- CRUD de eventos próprios; evento nasce em RASCUNHO
-- Publicar e encerrar evento
-- Validação RN02 (dataFim >= dataInicio) no service
-- Checagem de dono (RS05): trocar id na URL do evento alheio → 403
-- Telas: `organizador/eventos.html` (meus eventos) e
-  `organizador/evento-form.html`
-- Teste `EventoServiceTest`
+**Entregue:**
+- `AcessoNegadoException extends RuntimeException` com
+  `@ResponseStatus(HttpStatus.FORBIDDEN)` — NÃO capturada pelo
+  controller, propaga para 403
+- `EventoForm` (DTO) com `@NotNull` nas datas/categoria,
+  `@DateTimeFormat(ISO.DATE)` em `LocalDate` e `@AssertTrue`
+  `isDatasValidas()` (retorna true quando uma data é null)
+- `EventoService`: listar/buscar/paraForm/criar/editar/publicar/encerrar;
+  `buscarDoOrganizador` lança `AcessoNegadoException` quando
+  `organizador.id != id` (RS05); `editar`/`paraForm` bloqueiam em
+  `ENCERRADO`; `publicar` exige `RASCUNHO`; `encerrar` exige `PUBLICADO`;
+  `validarDatas` como guarda-corpo (RN02)
+- `OrganizadorEventoController` com `@AuthenticationPrincipal
+  UsuarioUserDetails` — usuário vem da sessão, não do form
+- `EventoRepository`: `findByOrganizadorIdOrderByDataInicioDesc`
+- 2 templates: `organizador/eventos.html` (badges por status,
+  botões condicionais) e `organizador/evento-form.html` (select
+  de categoria via `th:field`)
+- `templates/error/403.html` — página amigável de acesso negado
+- `EventoServiceTest` (4 testes): RN02 no criar, RS05 no buscar,
+  publicar sucesso, encerrar em RASCUNHO falha
 
-**Critério de aceite planejado:**
-- Organizador cria/edita apenas os próprios eventos
-- Organizador A acessa `/organizador/eventos/{id-de-B}/editar` → 403
-- Publicar (RASCUNHO→PUBLICADO) e encerrar (PUBLICADO→ENCERRADO)
-- `EventoServiceTest` cobrindo RN02 e RS05
+**Validação executada:**
+- `mvn test` → 5 classes de teste verdes (Fases 1–4 + EventoServiceTest)
+- Login como organizador → `/organizador/eventos` lista vazia com
+  botão "Novo evento"
+- Submissão com `dataFim < dataInicio` → erro no form (RN02 via
+  `@AssertTrue`)
+- Submissão válida → evento em RASCUNHO
+- Publicar → PUBLICADO; Encerrar → ENCERRADO
+- Editar evento ENCERRADO → flash "Evento encerrado não pode ser editado"
+- **RS05**: organizador A acessa `/organizador/eventos/{id-de-B}/editar`
+  → **403** com página amigável
+- CSRF: `POST /organizador/eventos` sem token → 403
+- Commit `Fase 5: eventos do organizador`
+
+**Desvios do plano:** nenhum.
+
+**Decisões reveladas durante a execução:**
+- `AcessoNegadoException` não é capturada pelo controller — se fosse,
+  viraria 302 com flash, violando RS05 (que exige 403 no protocolo)
+- `criar` usa `new Usuario() + setId(organizadorId)` para evitar
+  SELECT extra do usuário; Hibernate aceita referência por id para FK
+- `buscarDoOrganizador` faz `findById` + comparação de IDs (não
+  `findByIdAndOrganizadorId`) para distinguir "não encontrado" de
+  "acesso negado" e simplificar teste com Mockito
+- Sem `@EnableMethodSecurity` — autorização por URL (Fase 2) +
+  dono por service cobrem RS04 + RS05; sem SpEL fino nesta fase
 
 ---
 
-### Fases 5–10 ⏳
+### Fase 6 — Atividades + registro de presença 🔄
+
+**Escopo planejado (RF07, RF08, RN02 parte atividade):**
+- CRUD de atividades dentro de um evento do próprio organizador
+- Validação: `fim > inicio` e dentro do período do evento (RN02)
+- Listagem de inscritos por atividade + marcar presença (checkboxes)
+- Telas: `organizador/atividades.html` (lista + form) e
+  `organizador/presenca.html` (inscritos + checkboxes)
+- Testes: `AtividadeServiceTest` cobrindo RN02 e dono
+
+**Critério de aceite planejado:**
+- Atividade com `fim <= inicio` → bloqueada
+- Atividade fora do período do evento → bloqueada
+- Organizador A não acessa atividades de evento de B → 403
+- Marcar presença via checkbox → `presente = true` no banco
+
+---
+
+### Fases 6–10 ⏳
 
 Não iniciadas. Prompts serão arquivados em `docs/PROMPTS/prompt-NN.md` conforme execução.
 
-- Fase 6 — Atividades + presença (RF07, RF08)
 - Fase 7 — Inscrições + testes EX04 (RF09–RF12, RN03–RN06)
 - Fase 8 — Minhas inscrições + certificado (RF13, RF14, RN07)
 - Fase 9 — UI (`sec:authorize`, validação por campo, flash)
@@ -275,10 +326,10 @@ Só depois que todas as obrigatórias estiverem verdes.
 
 ## Próximos passos imediatos
 
-1. Executar `docs/PROMPTS/prompt-05.md` (Fase 5)
-2. Validar critérios de aceite da Fase 5
-3. Atualizar `PROGRESSO.md` (Fase 5 → ✅, Fase 6 → 🔄)
-4. Arquivar `docs/PROMPTS/prompt-05.md`
+1. Executar `docs/PROMPTS/prompt-06.md` (Fase 6)
+2. Validar critérios de aceite da Fase 6
+3. Atualizar `PROGRESSO.md` (Fase 6 → ✅, Fase 7 → 🔄)
+4. Arquivar `docs/PROMPTS/prompt-06.md`
 
 ## Ambiente local
 
@@ -296,9 +347,10 @@ Só depois que todas as obrigatórias estiverem verdes.
 - **Prompts arquivados:** `docs/PROMPTS/prompt-NN.md`
 - **Script de auditoria do banco:** `docs/verificacao-banco.sql`
 - **Referência de domínio:** `docs/DOMINIO.md` *(pendente — criar antes da Fase 2)*
-- **Mapa de segurança:** `docs/SEGURANCA.md` (criado no encerramento da Fase 2)
+- **Mapa de segurança:** `docs/SEGURANCA.md`
+  (RS01–RS05, RS07 implementados; RS06 pendente Fase 7)
 - **Mapa de regras de negócio:** `docs/REGRAS_NEGOCIO.md`
-  (RN01 + RL01–RL05 implementadas)
+  (RN01, RN02, RL01–RL05 implementadas)
 - **Entrega:** tag final no Git + link no ambiente da disciplina — prazo **03/12/2026**
 
 ## Histórico de atualizações
@@ -310,3 +362,4 @@ Só depois que todas as obrigatórias estiverem verdes.
 | ⟨data atual⟩ | Fase 2 concluída; `SEGURANCA.md` criado; `DOMINIO.md` revisado; Fase 3 iniciada |
 | ⟨data atual⟩ | Fase 3 concluída; `REGRAS_NEGOCIO.md` criado com RN01; Fase 4 iniciada |
 | ⟨data atual⟩ | Fase 4 concluída; `REGRAS_NEGOCIO.md` ganhou RL01–RL05; Fase 5 iniciada |
+| ⟨data atual⟩ | Fase 5 concluída; RN02 (parte evento) e RS05 implementados; Fase 6 iniciada |
