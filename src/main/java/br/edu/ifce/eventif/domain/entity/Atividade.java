@@ -57,7 +57,8 @@ public class Atividade {
     @OneToMany(mappedBy = "atividade", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
     private List<Inscricao> inscricoes = new ArrayList<>();
 
-    protected Atividade() {
+    public Atividade() {
+    
     }
 
     public Long getId() {

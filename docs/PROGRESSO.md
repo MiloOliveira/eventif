@@ -5,7 +5,7 @@ Estado do projeto, fase a fase. **Atualizar ao final de cada fase concluída.**
 
 ## Resumo
 
-- **Fase atual:** 6 (Atividades + presença)
+- **Fase atual:** 7 (Inscrições + testes EX04)
 - **Último commit:** ⟨rodar `git log --oneline -1`⟩
 - **Prazo de entrega:** 03/12/2026
 - **Tag de entrega:** ⟨a criar ao final⟩
@@ -22,8 +22,8 @@ Convenção: ✅ concluída · 🔄 em andamento · ⏳ pendente
 - [x] Fase 3 — Cadastro público + Login/Logout customizados
 - [x] Fase 4 — Admin: CRUD de Categoria + gestão de usuários
 - [x] Fase 5 — Eventos do organizador (CRUD, publicar, encerrar)
-- [🔄] Fase 6 — Atividades + registro de presença
-- [ ] Fase 7 — Inscrições do participante + **testes EX04 (RN03/RN04/RN05)**
+- [x] Fase 6 — Atividades + registro de presença
+- [🔄] Fase 7 — Inscrições do participante + **testes EX04 (RN03/RN04/RN05)**
 - [ ] Fase 8 — Minhas inscrições + Certificado
 - [ ] Fase 9 — Refinamento de UI (`sec:authorize`, validação por campo, flash)
 - [ ] Fase 10 — Seed de exemplo + README + Dockerfile + docker-compose
@@ -290,29 +290,93 @@ era esperado.
 
 ---
 
-### Fase 6 — Atividades + registro de presença 🔄
+### Fase 6 — Atividades do organizador ✅
 
-**Escopo planejado (RF07, RF08, RN02 parte atividade):**
-- CRUD de atividades dentro de um evento do próprio organizador
-- Validação: `fim > inicio` e dentro do período do evento (RN02)
-- Listagem de inscritos por atividade + marcar presença (checkboxes)
-- Telas: `organizador/atividades.html` (lista + form) e
-  `organizador/presenca.html` (inscritos + checkboxes)
-- Testes: `AtividadeServiceTest` cobrindo RN02 e dono
+**Escopo entregue (RF07 + RN02 parte atividade + RS05 estendido):**
+- CRUD de atividades aninhado sob `/organizador/eventos/{eventoId}/atividades`
+- RF08 (presença) foi **deliberadamente adiado para a Fase 7** —
+  inscrições só existem lá, então a tela de presença renderizaria
+  vazia sem dados reais para testar
 
-**Critério de aceite planejado:**
-- Atividade com `fim <= inicio` → bloqueada
-- Atividade fora do período do evento → bloqueada
-- Organizador A não acessa atividades de evento de B → 403
-- Marcar presença via checkbox → `presente = true` no banco
+**Entregue:**
+- `AtividadeForm` (DTO) com `@NotBlank`/`@Size`/`@NotNull`/`@Positive`
+  em carga/vagas, `@DateTimeFormat(ISO.DATE_TIME)` em `LocalDateTime`
+  e `@AssertTrue isIntervaloValido()` (fim > inicio)
+- `AtividadeService`: listar, buscarEventoParaForm, buscarDoOrganizador,
+  paraForm, criar, editar, excluir; `validarIntervalo` como
+  guarda-corpo (RN02 completa: fim>inicio + dentro do período do
+  evento por toLocalDate()); bloqueia criar/editar/excluir em evento
+  ENCERRADO **e CANCELADO**; exclusão bloqueada quando há inscrições
+- `OrganizadorAtividadeController` com `@AuthenticationPrincipal
+  UsuarioUserDetails`; `AcessoNegadoException` NÃO capturada (403
+  direto); `BusinessException` capturada (flash + redirect)
+- URLs aninhadas: `/organizador/eventos/{eventoId}/atividades[/novo|/{id}/editar|/{id}|/{id}/excluir]`
+- Validação cruzada `eventoId` do path vs. `atividade.getEvento().getId()`
+  → `BusinessException("Atividade não pertence a este evento")` (não 403)
+- 2 templates novos: `organizador/atividades.html` (tabela + botões
+  condicionais) e `organizador/atividade-form.html` (select de tipo,
+  datetime-local, bloco de erros globais DENTRO do form)
+- Ajuste em `organizador/eventos.html`: link "Atividades" (aparece
+  em todos os status — consulta permitida mesmo em ENCERRADO/CANCELADO)
+- `AtividadeServiceTest` (4 testes): RN02 fim>inicio, RN02 dentro
+  do período, evento ENCERRADO bloqueia, RS05 organizador diferente
+
+**Validação executada:**
+- `mvn test` → 6 classes verdes (Fases 1–5.5 + AtividadeServiceTest)
+- `/organizador/eventos/{id}/atividades` → 200 com lista
+- Submissão com `fim < inicio` → erro no form (RN02 via `@AssertTrue`)
+- Submissão com atividade fora do período → erro (RN02 via service)
+- Submissão válida → atividade persiste
+- Criar/editar/excluir em evento ENCERRADO → flash "Evento ... não pode ..."
+- Criar/editar/excluir em evento CANCELADO → flash "Evento cancelado não pode ..."
+- RS05 estendido: organizador A acessa `/organizador/eventos/{id-de-B}/atividades` → 403
+- URL inconsistente (atividade do evento 2 via path do evento 1) →
+  flash "Atividade não pertence a este evento"
+- DBeaver: `SELECT titulo, tipo, inicio, fim FROM atividade` → tipo
+  STRING (`PALESTRA`, etc.)
+- Commit `Fase 6: atividades do organizador`
+
+**Desvios do plano:** RF08 (presença) adiado para Fase 7 (escopo B).
+
+**Decisões reveladas durante a execução:**
+- Bloqueio de ENCERRADO e CANCELADO no mesmo ponto do service —
+  reduz duplicação; a mensagem diferencia os dois
+- `buscarDoOrganizador` valida em ordem: (1) pertence ao evento do
+  path → BusinessException; (2) evento pertence ao organizador →
+  AcessoNegadoException. Ordem importa para semântica dos erros
+- `buscarEventoParaForm` devolve o Evento (usado pelo controller para
+  breadcrumb e labels) — não é só checagem de dono
+- Link "Atividades" no `eventos.html` aparece em todos os status
+  (consulta sempre permitida; edição bloqueada pelo service + botões)
+- Exclusão com inscrições bloqueada (RL07 implícita, mas não
+  documentada como regra separada — está dentro da RN02/RS05 do service)
 
 ---
 
-### Fases 6–10 ⏳
+### Fase 7 — Inscrições + presença + testes EX04 🔄
+
+**Escopo planejado (RF08, RF09–RF13, RN03–RN06):**
+- Página pública de eventos (home paginada + filtro por categoria)
+- Detalhes do evento com atividades e vagas restantes
+- Inscrição do participante (RN03/RN04/RN05)
+- Cancelamento da própria inscrição (RN06 + RS06)
+- "Minhas inscrições"
+- **RF08 (presença) recuperado da Fase 6** — listar inscritos por
+  atividade e marcar presença (checkboxes)
+- Testes `InscricaoServiceTest` cobrindo RN03–RN06 + EX04 (RN04 e RN05)
+
+**Critério de aceite planejado:**
+- RN03–RN06 testadas unitariamente
+- RS06 (dono da inscrição) validado com 403
+- EX04 fechado com ≥ 3 RNs testadas
+- Presença marcada via checkbox persiste como `presente=true`
+
+---
+
+### Fases 7–10 ⏳
 
 Não iniciadas. Prompts serão arquivados em `docs/PROMPTS/prompt-NN.md` conforme execução.
 
-- Fase 7 — Inscrições + testes EX04 (RF09–RF12, RN03–RN06)
 - Fase 8 — Minhas inscrições + certificado (RF13, RF14, RN07)
 - Fase 9 — UI (`sec:authorize`, validação por campo, flash)
 - Fase 10 — Seed + README + Docker (RT04, RT05)
@@ -326,10 +390,10 @@ Só depois que todas as obrigatórias estiverem verdes.
 
 ## Próximos passos imediatos
 
-1. Executar `docs/PROMPTS/prompt-06.md` (Fase 6)
-2. Validar critérios de aceite da Fase 6
-3. Atualizar `PROGRESSO.md` (Fase 6 → ✅, Fase 7 → 🔄)
-4. Arquivar `docs/PROMPTS/prompt-06.md`
+1. Executar `docs/PROMPTS/prompt-07.md` (Fase 7)
+2. Validar critérios de aceite da Fase 7
+3. Atualizar `PROGRESSO.md` (Fase 7 → ✅, Fase 8 → 🔄)
+4. Arquivar `docs/PROMPTS/prompt-07.md`
 
 ## Ambiente local
 
@@ -348,9 +412,9 @@ Só depois que todas as obrigatórias estiverem verdes.
 - **Script de auditoria do banco:** `docs/verificacao-banco.sql`
 - **Referência de domínio:** `docs/DOMINIO.md` *(pendente — criar antes da Fase 2)*
 - **Mapa de segurança:** `docs/SEGURANCA.md`
-  (RS01–RS05, RS07 implementados; RS06 pendente Fase 7)
+  (RS01–RS05 estendido a atividades, RS07; RS06 pendente Fase 7)
 - **Mapa de regras de negócio:** `docs/REGRAS_NEGOCIO.md`
-  (RN01, RN02, RL01–RL05 implementadas)
+  (RN01, RN02 completa, RL01–RL06)
 - **Entrega:** tag final no Git + link no ambiente da disciplina — prazo **03/12/2026**
 
 ## Histórico de atualizações
@@ -363,3 +427,4 @@ Só depois que todas as obrigatórias estiverem verdes.
 | ⟨data atual⟩ | Fase 3 concluída; `REGRAS_NEGOCIO.md` criado com RN01; Fase 4 iniciada |
 | ⟨data atual⟩ | Fase 4 concluída; `REGRAS_NEGOCIO.md` ganhou RL01–RL05; Fase 5 iniciada |
 | ⟨data atual⟩ | Fase 5 concluída; RN02 (parte evento) e RS05 implementados; Fase 6 iniciada |
+| ⟨data atual⟩ | Fase 6 concluída; RN02 completa; RF08 adiado para Fase 7 |

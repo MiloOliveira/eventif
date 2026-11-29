@@ -52,6 +52,9 @@
           </td>
           <td class="text-end">
 
+            <a th:href="@{/organizador/eventos/{id}/atividades(id=${e.id})}"
+               class="btn btn-sm btn-outline-secondary me-1">Atividades</a>
+
             <!-- Editar: só em RASCUNHO ou PUBLICADO -->
             <a th:if="${e.status.name() != 'ENCERRADO' and e.status.name() != 'CANCELADO'}"
                th:href="@{/organizador/eventos/{id}/editar(id=${e.id})}"

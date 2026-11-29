@@ -2,14 +2,14 @@
 
 Mapa de RN01 a RN07. Toda regra de negócio vive na camada service (RT01). Em conflito com o código, o código vence.
 
-RN01 implementada (Fase 3). RN02 implementada na parte de evento (Fase 5); parte de atividade pendente (Fase 6). RN03–RN07 pendentes. Regras locais de admin implementadas (Fase 4).
+RN01 implementada (Fase 3). RN02 completa (Fase 5 evento + Fase 6 atividade). RN03–RN07 pendentes. Regras locais implementadas até RL06 (Fase 5.5).
 
 ## Tabela mestre
 
 | RN | Descrição curta | Status | Onde implementada | Coberta por teste |
 |---|---|---|---|---|
 | RN01 | Email do usuário é único | ✅ | `UsuarioService.cadastrar` + `Usuario.email` (`unique = true`) | `UsuarioServiceTest.cadastrarComEmailDuplicadoLancaBusinessException` · `UsuarioServiceTest.cadastrarComEmailEmCaixaAltaNormalizaParaMinusculas` |
-| RN02 | Evento: `dataFim >= dataInicio`; atividade: `fim > inicio` e dentro do período do evento | ✅ (parte evento) + ⏳ (parte atividade) | `EventoService.validarDatas` + `EventoForm.isDatasValidas` (parte evento); pendente para Atividade (Fase 6) | `EventoServiceTest.criarComDataFimAntesDeDataInicioLancaBusinessException` |
+| RN02 | Evento: `dataFim >= dataInicio`; atividade: `fim > inicio` e dentro do período do evento | ✅ | `EventoService.validarDatas` + `EventoForm.isDatasValidas` (evento); `AtividadeService.validarIntervalo` + `AtividadeForm.isIntervaloValido` (atividade) | `EventoServiceTest.criarComDataFimAntesDeDataInicio...` + `AtividadeServiceTest.criarComFimAntesDoInicio...` + `AtividadeServiceTest.criarComAtividadeForaDoPeriodo...` |
 | RN03 | Só aceita inscrição em atividade de evento `PUBLICADO` | ⏳ (Fase 7) | `InscricaoService.inscrever` | — |
 | RN04 | Participante não pode se inscrever duas vezes na mesma atividade | ⏳ (Fase 7) | `InscricaoService.inscrever` + `uk_inscricao_usuario_atividade` | — |
 | RN05 | Sem inscrição em atividade com vagas esgotadas | ⏳ (Fase 7) | `InscricaoService.inscrever` | — |
@@ -20,6 +20,7 @@ RN01 implementada (Fase 3). RN02 implementada na parte de evento (Fase 5); parte
 | RL03 | Admin não vira organizador | ✅ | UsuarioService.concederOrganizador | UsuarioServiceTest.concederOrganizadorEmUsuarioAdminLancaBusinessException |
 | RL04 | Organizador com eventos não rebaixa | ✅ | UsuarioService.removerOrganizador | UsuarioServiceTest.removerOrganizadorComEventosLancaBusinessException |
 | RL05 | Promoção é aditiva | ✅ | UsuarioService.concederOrganizador | (coberto indiretamente por UsuarioServiceTest) |
+| RL06 | Evento publicado excluído vira CANCELADO | ✅ | EventoService.excluir | EventoServiceTest.excluirPublicadoFazSoftDeleteParaCancelado |
 
 ## Detalhamento
 
@@ -46,34 +47,34 @@ RN01 implementada (Fase 3). RN02 implementada na parte de evento (Fase 5); parte
 
 ---
 
-### RN02 — Datas (evento ✅ · atividade ⏳ Fase 6)
+### RN02 — Datas ✅
 
 **Descrição:** evento `dataFim >= dataInicio`; atividade `fim > inicio`
-e dentro do período do evento.
+**e** dentro do período do evento.
 
 **Parte evento (Fase 5) — defesa em profundidade:**
-- DTO: `EventoForm.isDatasValidas()` com `@AssertTrue` — feedback
-  imediato no formulário.
-- Service: `EventoService.validarDatas(form)` — guarda-corpo antes de
-  persistir (chamado por `criar` e `editar`).
-- Por que ambos: o DTO valida a entrada do formulário; o service
-  protege qualquer caller (ex.: testes, futuros consumidores da API).
-- Retorno `true` quando uma data é null: `@NotNull` cobre o vazio;
-  `@AssertTrue` só falha quando ambas preenchidas e `dataFim < dataInicio`.
+- DTO: `EventoForm.isDatasValidas()` com `@AssertTrue`.
+- Service: `EventoService.validarDatas(form)` como guarda-corpo.
+- Teste: `EventoServiceTest.criarComDataFimAntesDeDataInicio...`
 
-**Parte atividade (Fase 6):**
-- `AtividadeService` validará `fim > inicio` **e** o intervalo
-  `[inicio, fim]` estar contido em `[evento.dataInicio, evento.dataFim]`.
-- Pendente.
-
-**Como testar (parte evento):**
-- Unitário: `EventoServiceTest.criarComDataFimAntesDeDataInicioLancaBusinessException`
-- Manual: submeter form com `dataFim < dataInicio` → erro no campo
+**Parte atividade (Fase 6) — defesa em profundidade:**
+- DTO: `AtividadeForm.isIntervaloValido()` com `@AssertTrue` — cobre
+  só `fim > inicio`, porque o DTO não conhece o evento pai.
+- Service: `AtividadeService.validarIntervalo(form, evento)` — valida
+  `fim > inicio` **e** `inicio.toLocalDate() >= evento.dataInicio` **e**
+  `fim.toLocalDate() <= evento.dataFim`.
+- Por que `toLocalDate()`: o evento é `LocalDate` (sem hora); a
+  atividade é `LocalDateTime`. Comparar por dia é o que o organizador
+  pensa ("minha atividade está nos dias do evento"). Comparar com
+  `atStartOfDay`/`atTime(23,59)` inventa um horário que o organizador
+  nunca definiu no evento.
+- Testes: `AtividadeServiceTest.criarComFimAntesDoInicio...` e
+  `AtividadeServiceTest.criarComAtividadeForaDoPeriodo...`
 
 **O que NÃO fazer:**
-- Validar apenas no DTO (viola RT01).
-- Validar apenas no service (UX ruim — erro só após submit).
-- Usar `@Past`/`@Future` (não é o que o PDF pede).
+- Validar "dentro do evento" no DTO (o DTO não tem acesso ao Evento).
+- Usar `atStartOfDay`/`atTime` para comparação (cria restrição
+  invisível no form de evento).
 
 ---
 
@@ -166,6 +167,17 @@ Regras que não estão na numeração RN01–RN07 do PDF, mas são necessárias 
 - Mecanismo: adiciona `ROLE_ORGANIZADOR` ao Set de perfis, sem remover `ROLE_PARTICIPANTE`. Usuário híbrido vê "Minhas inscrições" e "Meus eventos".
 - Por que: o PDF diz "conceder ou retirar o perfil de organizador" (aditivo). Rebaixamento é a operação inversa — só remove `ROLE_ORGANIZADOR`.
 
+**RL06 — Evento publicado excluído vira CANCELADO (soft delete)** ✅
+- Onde: `EventoService.excluir`
+- Mecanismo:
+  - `RASCUNHO` → **hard delete** (`delete(e)`) — nunca foi publicado, sem risco de órfãos.
+  - `PUBLICADO` → **soft delete** (`status = CANCELADO`) — preserva atividades e inscrições existentes.
+  - `ENCERRADO` → `BusinessException` ("Evento encerrado não pode ser excluído").
+  - `CANCELADO` → idempotente (nada a fazer).
+- Por que: hard delete de evento publicado apagaria em cascata as atividades (`Evento→Atividade` tem cascade + orphanRemoval na Fase 1) e, por consequência, as inscrições. É perda de dados. O soft delete mantém o histórico consultável.
+- UI: `/organizador/eventos` oculta CANCELADOS por padrão; toggle `?incluirCancelados=true` para visualizar. Badge "Cancelado" (vermelho).
+- Testes: `EventoServiceTest.excluirRascunhoFazHardDelete`, `EventoServiceTest.excluirPublicadoFazSoftDeleteParaCancelado`, `EventoServiceTest.excluirEncerradoLancaBusinessException`
+
 ## Notas de arguição
 
 - **Por que RN01 está em dois lugares (banco + service)?** Banco garante a invariante contra concorrência; service garante mensagem legível ao usuário antes de chegar ao SQL.
@@ -176,3 +188,5 @@ Regras que não estão na numeração RN01–RN07 do PDF, mas são necessárias 
 - **Por que promoção aditiva?** o PDF separa as funções de admin e organizador, mas um usuário pode legitimamente ser participante E organizador ao mesmo tempo.
 - **Por que RN02 está em dois lugares (DTO + service)?** DTO para UX, service para garantir regra independente de quem chama.
 - **Por que `@AssertTrue` retorna `true` quando uma data é null?** evitar mensagem duplicada no campo vazio (mesmo padrão da Fase 3 com `isSenhasIguais`).
+- **Por que o DTO valida só parte da RN02 (atividade)?** o `AtividadeForm` não conhece o `Evento` pai; a validação contextual (`inicio >= evento.dataInicio`) precisa do service.
+- **Por que `toLocalDate()` em vez de comparar LocalDateTime?** semântica: o evento é um intervalo de dias, não de horários.

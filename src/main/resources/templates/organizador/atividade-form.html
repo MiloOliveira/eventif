@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(${editando} ? 'Editar atividade' : 'Nova atividade')}"></head>
+<body>
+  <header th:replace="~{fragments/layout :: header}"></header>
+  <div th:replace="~{fragments/layout :: flash}"></div>
+
+  <main class="container" style="max-width: 720px; margin-top: 2rem;">
+    <nav aria-label="breadcrumb">
+      <ol class="breadcrumb">
+        <li class="breadcrumb-item">
+          <a th:href="@{/organizador/eventos}">Meus eventos</a>
+        </li>
+        <li class="breadcrumb-item">
+          <a th:href="@{/organizador/eventos/{id}/atividades(id=${evento.id})}"
+             th:text="${evento.titulo}">Evento</a>
+        </li>
+        <li class="breadcrumb-item active"
+            th:text="${editando} ? 'Editar atividade' : 'Nova atividade'"></li>
+      </ol>
+    </nav>
+
+    <h1 class="h3 mb-1"
+        th:text="${editando} ? 'Editar atividade' : 'Nova atividade'"></h1>
+    <p class="text-muted small mb-3"
+       th:text="'Evento: ' + ${evento.titulo} + ' (' + ${#temporals.format(evento.dataInicio, 'dd/MM/yyyy')} + ' a ' + ${#temporals.format(evento.dataFim, 'dd/MM/yyyy')} + ')'"></p>
+
+    <form th:action="${editando} ? @{/organizador/eventos/{eid}/atividades/{aid}(eid=${evento.id}, aid=${atividadeId})} : @{/organizador/eventos/{eid}/atividades(eid=${evento.id})}"
+          th:object="${atividadeForm}" method="post">
+
+      <div th:if="${#fields.hasGlobalErrors()}" class="alert alert-danger">
+        <p th:each="err : ${#fields.globalErrors()}" th:text="${err}" class="mb-0"></p>
+      </div>
+
+      <div class="mb-3">
+        <label for="titulo" class="form-label">Título</label>
+        <input type="text" id="titulo" class="form-control" th:field="*{titulo}">
+        <div class="text-danger small" th:if="${#fields.hasErrors('titulo')}"
+             th:errors="*{titulo}"></div>
+      </div>
+
+      <div class="row">
+        <div class="col-md-6 mb-3">
+          <label for="tipo" class="form-label">Tipo</label>
+          <select id="tipo" class="form-select" th:field="*{tipo}">
+            <option value="">-- Selecione --</option>
+            <option th:each="t : ${tipos}"
+                    th:value="${t}"
+                    th:text="${t}">PALESTRA</option>
+          </select>
+          <div class="text-danger small" th:if="${#fields.hasErrors('tipo')}"
+               th:errors="*{tipo}"></div>
+        </div>
+        <div class="col-md-6 mb-3">
+          <label for="ministrante" class="form-label">Ministrante</label>
+          <input type="text" id="ministrante" class="form-control"
+                 th:field="*{ministrante}">
+          <div class="text-danger small" th:if="${#fields.hasErrors('ministrante')}"
+               th:errors="*{ministrante}"></div>
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="col-md-6 mb-3">
+          <label for="inicio" class="form-label">Início</label>
+          <input type="datetime-local" id="inicio" class="form-control"
+                 th:field="*{inicio}">
+          <div class="text-danger small" th:if="${#fields.hasErrors('inicio')}"
+               th:errors="*{inicio}"></div>
+        </div>
+        <div class="col-md-6 mb-3">
+          <label for="fim" class="form-label">Fim</label>
+          <input type="datetime-local" id="fim" class="form-control"
+                 th:field="*{fim}">
+          <div class="text-danger small" th:if="${#fields.hasErrors('fim')}"
+               th:errors="*{fim}"></div>
+        </div>
+      </div>
+
+      <div class="text-danger small mb-2" th:if="${#fields.hasErrors('intervaloValido')}"
+           th:errors="*{intervaloValido}"></div>
+
+      <div class="row">
+        <div class="col-md-6 mb-3">
+          <label for="cargaHoraria" class="form-label">Carga horária (h)</label>
+          <input type="number" id="cargaHoraria" min="1" class="form-control"
+                 th:field="*{cargaHoraria}">
+          <div class="text-danger small" th:if="${#fields.hasErrors('cargaHoraria')}"
+               th:errors="*{cargaHoraria}"></div>
+        </div>
+        <div class="col-md-6 mb-3">
+          <label for="vagas" class="form-label">Vagas</label>
+          <input type="number" id="vagas" min="1" class="form-control"
+                 th:field="*{vagas}">
+          <div class="text-danger small" th:if="${#fields.hasErrors('vagas')}"
+               th:errors="*{vagas}"></div>
+        </div>
+      </div>
+
+      <div class="d-flex gap-2">
+        <button type="submit" class="btn btn-primary"
+                th:text="${editando} ? 'Salvar' : 'Criar'">Criar</button>
+        <a th:href="@{/organizador/eventos/{id}/atividades(id=${evento.id})}"
+           class="btn btn-outline-secondary">Cancelar</a>
+      </div>
+    </form>
+  </main>
+
+  <footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

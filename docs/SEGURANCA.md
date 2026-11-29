@@ -148,6 +148,28 @@ RS01–RS05 e RS07 implementados. RS06 pendente (Fase 7).
 - `publicar` (POST)
 - `encerrar` (POST)
 
+**Extensão para atividades (Fase 6):**
+- `AtividadeService.buscarDoOrganizador(atividadeId, eventoId, organizadorId)`
+  faz duas checagens em ordem:
+  1. `atividade.getEvento().getId().equals(eventoId)` — se diferente,
+     `BusinessException("Atividade não pertence a este evento")`.
+     Não é 403: o organizador pode ser dono dos dois eventos, mas a
+     URL está inconsistente.
+  2. `atividade.getEvento().getOrganizador().getId().equals(organizadorId)`
+     — se diferente, `AcessoNegadoException` (403).
+- Cobertura por operação: `paraForm`, `editar`, `excluir` (todas
+  começam com `buscarDoOrganizador`).
+- `criar` usa `buscarEventoParaForm` (checagem de dono do evento).
+- Controller `OrganizadorAtividadeController` não captura
+  `AcessoNegadoException`.
+
+**Por que a ordem das checagens importa:**
+- Se o organizador passa `eventoId` do evento A e `atividadeId` de
+  atividade do evento B (ambos eventos DELE), a URL está inconsistente
+  → `BusinessException` (302 com flash). Não é problema de segurança.
+- Se a atividade é de evento de OUTRO organizador → `AcessoNegadoException`
+  (403).
+
 **O que NÃO fazer:**
 - `@PreAuthorize` no controller (SpEL complexo, dificulta arguição).
 - Confiar em esconder o botão "Editar" na UI — é defesa em camada
@@ -197,6 +219,7 @@ Teste disponível a partir da Fase 7.
 - `SegurancaSmokeTest` — 7 métodos cobrindo RS04 e o encadeamento RS01/RS02 (`@SpringBootTest` + `@AutoConfigureMockMvc` + `@ActiveProfiles("test")`). Verifica: home pública; `/admin/**` e `/organizador/**` redirecionam sem autenticação; `ROLE_ADMIN` passa em `/admin/**` mas recebe 403 em `/organizador/**`; `ROLE_PARTICIPANTE` recebe 403 em `/admin/**`.
 - `DominioSmokeTest` (Fase 1) — garante que o contexto JPA sobe com `@ActiveProfiles("test")`; indiretamente confirma que o `@Profile("!test")` do `DataInitializer` está funcionando (senão o seed criaria linhas e os `count()` não seriam zero).
 - `EventoServiceTest` (Fase 5) — 4 métodos cobrindo RN02 e RS05.
+- `AtividadeServiceTest` (Fase 6) — 4 métodos cobrindo RN02 (fim>inicio, dentro do período) e RS05 estendido a atividades.
 
 ## Cobertura de testes
 
@@ -204,6 +227,7 @@ Teste disponível a partir da Fase 7.
 |---|---|---|
 | `SegurancaSmokeTest` (7 métodos) | RS01, RS02, RS04, RS07 | Login, redirects, matriz de autorização |
 | `EventoServiceTest.buscarDoOrganizadorComOrganizadorDiferenteLancaAcessoNegadoException` | RS05 | Trocar id na URL resulta em AcessoNegadoException (mapeada para 403) |
+| `AtividadeServiceTest.buscarDoOrganizadorComOrganizadorDiferenteLancaAcessoNegadoException` | RS05 (estendido a atividades) | Trocar id de atividade/evento de outro organizador → 403 |
 
 ## Credenciais de teste
 
@@ -233,10 +257,12 @@ Nota: retornam 404 até a fase correspondente — comportamento aceitável duran
 
 - **Por que `AcessoNegadoException` custom em vez de `AccessDeniedException` do Spring?** — previsibilidade (403 direto, sem redirect) e desacoplamento do service do framework.
 - **Como o `@ResponseStatus` funciona?** — o Spring intercepta a exceção que sobe do controller e mapeia para o código HTTP; o `templates/error/403.html` é renderizado automaticamente.
+- **Por que RS05 vai até atividades e não fica só no evento?** — a atividade herda o dono do evento; validar no service é mais confiável do que confiar que a URL sempre carrega o evento certo.
 
 ## Como validar o documento
 
-- `docs/PROGRESSO.md` — seções "Fase 2 — Segurança" e "Fase 5 — Eventos do organizador", bloco "Validação executada" (comandos e resultados).
+- `docs/PROGRESSO.md` — seções "Fase 2 — Segurança", "Fase 5 — Eventos do organizador" e "Fase 6 — Atividades do organizador", bloco "Validação executada" (comandos e resultados).
 - `SegurancaSmokeTest` — 7 métodos que materializam RS04 (e, por consequência, RS01/RS02/RS03/RS07 no fluxo de login).
 - `EventoServiceTest` — método `buscarDoOrganizadorComOrganizadorDiferenteLancaAcessoNegadoException` materializa RS05.
+- `AtividadeServiceTest` — método `buscarDoOrganizadorComOrganizadorDiferenteLancaAcessoNegadoException` materializa RS05 estendido a atividades.
 - `mvn test` verde antes de cada commit de fase.
