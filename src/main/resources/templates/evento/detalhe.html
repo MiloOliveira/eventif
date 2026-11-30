@@ -1,0 +1,112 @@
+<!-- src/main/resources/templates/evento/detalhe.html -->
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+
+<head th:replace="~{fragments/layout :: head(${evento.titulo})}"></head>
+
+<body class="d-flex flex-column min-vh-100">
+
+<header th:replace="~{fragments/layout :: header}"></header>
+
+<main class="container py-5 flex-grow-1">
+    <div th:replace="~{fragments/layout :: flash}"></div>
+
+    <div class="mb-4">
+        <h1 class="mb-2" th:text="${evento.titulo}">Título do Evento</h1>
+        <p class="text-muted mb-1" th:text="${evento.categoria.nome}">Categoria</p>
+        <p class="mb-1">
+            <strong>Local:</strong>
+            <span th:text="${evento.local}">Local</span>
+        </p>
+        <p class="mb-2">
+            <strong>Período:</strong>
+            <span th:text="${#temporals.format(evento.dataInicio, 'dd/MM/yyyy')}">Início</span>
+            <span> a </span>
+            <span th:text="${#temporals.format(evento.dataFim, 'dd/MM/yyyy')}">Fim</span>
+        </p>
+        <span th:if="${evento.status.name() == 'ENCERRADO'}" class="badge bg-secondary">Encerrado</span>
+    </div>
+
+    <div class="mb-4" th:if="${evento.descricao != null and !evento.descricao.isEmpty()}">
+        <p th:text="${evento.descricao}">Descrição</p>
+    </div>
+
+    <h2 class="h4 mb-3">Atividades</h2>
+
+    <div th:if="${#lists.isEmpty(atividades)}" class="alert alert-info">
+        Nenhuma atividade cadastrada.
+    </div>
+
+    <div class="row g-4" th:if="${!#lists.isEmpty(atividades)}">
+        <div class="col-md-6" th:each="a : ${atividades}">
+            <div class="card h-100">
+                <div class="card-body d-flex flex-column">
+                    <h5 class="card-title" th:text="${a.titulo}">Título</h5>
+                    <p class="text-muted mb-1" th:text="${a.tipo}">Tipo</p>
+                    <p class="mb-1">
+                        <strong>Ministrante:</strong>
+                        <span th:text="${a.ministrante}">Ministrante</span>
+                    </p>
+                    <p class="mb-1">
+                        <span th:text="${#temporals.format(a.inicio, 'dd/MM/yyyy HH:mm')}">Início</span>
+                        <span> a </span>
+                        <span th:text="${#temporals.format(a.fim, 'dd/MM/yyyy HH:mm')}">Fim</span>
+                    </p>
+                    <p class="mb-1">
+                        <strong>Carga horária:</strong>
+                        <span th:text="${a.cargaHoraria}">0</span> h
+                    </p>
+                    <p class="mb-3">
+                        Vagas: <span th:text="${a.vagasRestantes}">0</span>
+                        de <span th:text="${a.vagas}">0</span> disponíveis
+                    </p>
+
+                    <div class="mt-auto">
+                        <span sec:authorize="hasRole('PARTICIPANTE')"
+                              th:if="${!a.jaInscrito and a.vagasRestantes > 0 and evento.status.name() == 'PUBLICADO'}">
+                            <form method="post"
+                                  th:action="@{/eventos/{eid}/atividades/{aid}/inscricoes(eid=${evento.id}, aid=${a.id})}">
+                                <button type="submit" class="btn btn-primary">Inscrever-se</button>
+                            </form>
+                        </span>
+
+                        <span sec:authorize="hasRole('PARTICIPANTE')"
+                              th:if="${a.jaInscrito and a.podeCancelar}">
+                            <form method="post"
+                                  th:action="@{/inscricoes/{id}/cancelar(id=${a.inscricaoId})}">
+                                <button type="submit" class="btn btn-outline-danger">Cancelar inscrição</button>
+                            </form>
+                        </span>
+
+                        <span sec:authorize="hasRole('PARTICIPANTE')"
+                              th:if="${a.jaInscrito and !a.podeCancelar}"
+                              class="text-muted small">
+                            Cancelamento indisponível (atividade já iniciada)
+                        </span>
+
+                        <span sec:authorize="hasRole('PARTICIPANTE')"
+                              th:if="${!a.jaInscrito and a.vagasRestantes == 0}"
+                              class="badge bg-danger">
+                            Vagas esgotadas
+                        </span>
+
+                        <span sec:authorize="isAnonymous()"
+                              th:if="${evento.status.name() == 'PUBLICADO'}">
+                            <a th:href="@{/login}" class="btn btn-outline-primary">Faça login para se inscrever</a>
+                        </span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="mt-4">
+        <a th:href="@{/}" class="btn btn-secondary">Voltar</a>
+    </div>
+</main>
+
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+
+</body>
+</html>

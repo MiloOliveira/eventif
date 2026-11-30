@@ -1,0 +1,138 @@
+<!-- src/main/resources/templates/certificado.html -->
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title th:text="'Certificado — ' + ${certificado.nomeEvento}">Certificado</title>
+    <style>
+        body {
+            font-family: Georgia, serif;
+            padding: 2cm;
+            color: #222;
+            line-height: 1.6;
+        }
+        .no-print {
+            margin: 10px 0;
+        }
+        .no-print button {
+            padding: 8px 16px;
+            font-size: 14px;
+            cursor: pointer;
+        }
+        .cabecalho {
+            text-align: center;
+            border-bottom: 1px solid #000;
+            padding-bottom: 12px;
+            margin-bottom: 24px;
+        }
+        .cabecalho h4 {
+            margin: 0;
+            letter-spacing: 1px;
+            font-size: 14px;
+            font-weight: bold;
+        }
+        h1 {
+            text-align: center;
+            letter-spacing: 6px;
+            margin: 32px 0;
+            font-size: 32px;
+        }
+        p {
+            font-size: 15px;
+            text-align: justify;
+            margin: 12px 0;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 20px 0;
+            font-size: 14px;
+        }
+        table th, table td {
+            border: 1px solid #999;
+            padding: 8px 10px;
+            text-align: left;
+        }
+        table th {
+            background: #f2f2f2;
+        }
+        .assinatura {
+            width: 6cm;
+            margin: 3cm auto 0;
+            text-align: center;
+            border-top: 1px solid #000;
+            padding-top: 6px;
+            font-size: 14px;
+        }
+        .rodape-data {
+            text-align: center;
+            margin-top: 40px;
+            font-size: 14px;
+        }
+        @media print {
+            .no-print {
+                display: none !important;
+            }
+            body {
+                padding: 0;
+            }
+            @page {
+                size: A4;
+                margin: 2cm;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<div class="no-print">
+    <button type="button" onclick="window.print()">Imprimir</button>
+</div>
+
+<h1>CERTIFICADO</h1>
+
+<p>
+    Certificamos que <strong th:text="${certificado.nomeParticipante}">Nome</strong>
+    participou do evento <strong th:text="${certificado.nomeEvento}">Evento</strong><span
+        th:if="${certificado.localEvento != null and !certificado.localEvento.isEmpty()}"
+        th:text="', realizado em ' + ${certificado.localEvento}">, realizado em Local</span>,
+    no período de
+    <span th:text="${#temporals.format(certificado.dataInicio, 'dd/MM/yyyy')}">início</span>
+    a
+    <span th:text="${#temporals.format(certificado.dataFim, 'dd/MM/yyyy')}">fim</span>,
+    com carga horária total de <strong th:text="${certificado.cargaHorariaTotal}">0</strong> horas,
+    tendo participado das seguintes atividades:
+</p>
+
+<table>
+    <thead>
+        <tr>
+            <th>Atividade</th>
+            <th>Tipo</th>
+            <th>Ministrante</th>
+            <th>Carga horária</th>
+        </tr>
+    </thead>
+    <tbody>
+        <tr th:each="a : ${certificado.atividades}">
+            <td th:text="${a.titulo}">Título</td>
+            <td th:text="${a.tipo}">Tipo</td>
+            <td th:text="${a.ministrante}">Ministrante</td>
+            <td>
+                <span th:text="${a.cargaHoraria}">0</span>h
+            </td>
+        </tr>
+    </tbody>
+</table>
+
+<p class="rodape-data">
+    Fortaleza,
+    <span th:text="${#temporals.format(certificado.dataEmissao, 'dd/MM/yyyy')}">data</span>.
+</p>
+
+<div class="assinatura">
+    Coordenação do Evento
+</div>
+
+</body>
+</html>

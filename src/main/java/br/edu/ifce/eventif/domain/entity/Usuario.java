@@ -43,7 +43,7 @@ public class Usuario {
     )
     private Set<Perfil> perfis = new HashSet<>();
 
-    protected Usuario() {
+    public Usuario() {
     }
 
     public Usuario(String nome, String email, String senha) {

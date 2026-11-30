@@ -1,0 +1,87 @@
+<!-- src/main/resources/templates/organizador/inscritos.html -->
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+
+<head th:replace="~{fragments/layout :: head('Inscritos')}"></head>
+
+<body class="d-flex flex-column min-vh-100">
+
+<header th:replace="~{fragments/layout :: header}"></header>
+
+<main class="container py-5 flex-grow-1">
+    <div th:replace="~{fragments/layout :: flash}"></div>
+
+    <nav aria-label="breadcrumb">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item">
+                <a th:href="@{/organizador/eventos/{id}/atividades(id=${evento.id})}"
+                   th:text="'Evento: ' + ${evento.titulo}">Evento</a>
+            </li>
+            <li class="breadcrumb-item active" aria-current="page"
+                th:text="'Atividade: ' + ${atividade.titulo}">Atividade</li>
+        </ol>
+    </nav>
+
+    <h1 class="h3 mb-4" th:text="'Inscritos — ' + ${atividade.titulo}">Inscritos</h1>
+
+    <div th:if="${evento.status.name() == 'ENCERRADO' or evento.status.name() == 'CANCELADO'}"
+         class="alert alert-warning"
+         th:text="'Evento ' + ${evento.status.name()} + ' — não é possível alterar presenças'">
+        Evento encerrado — não é possível alterar presenças
+    </div>
+
+    <div th:if="${#lists.isEmpty(inscritos)}" class="alert alert-info">
+        Nenhum inscrito nesta atividade.
+        <a th:href="@{/organizador/eventos/{id}/atividades(id=${evento.id})}">Voltar para atividades</a>.
+    </div>
+
+    <form th:if="${!#lists.isEmpty(inscritos)}"
+          method="post"
+          th:action="@{/organizador/eventos/{eid}/atividades/{aid}/presencas(eid=${evento.id}, aid=${atividade.id})}">
+
+        <div class="table-responsive">
+            <table class="table table-striped align-middle">
+                <thead>
+                    <tr>
+                        <th scope="col">Presente</th>
+                        <th scope="col">Nome</th>
+                        <th scope="col">Email</th>
+                        <th scope="col">Data da inscrição</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="i : ${inscritos}">
+                        <td>
+                            <input type="checkbox"
+                                   class="form-check-input"
+                                   name="presentes"
+                                   th:value="${i.id}"
+                                   th:checked="${i.presente}"
+                                   th:disabled="${evento.status.name() == 'ENCERRADO' or evento.status.name() == 'CANCELADO'}">
+                        </td>
+                        <td th:text="${i.usuario.nome}">Nome</td>
+                        <td th:text="${i.usuario.email}">Email</td>
+                        <td th:text="${#temporals.format(i.dataHora, 'dd/MM/yyyy HH:mm')}">Data</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <button type="submit"
+                class="btn btn-primary"
+                th:disabled="${evento.status.name() == 'ENCERRADO' or evento.status.name() == 'CANCELADO'}">
+            Salvar presenças
+        </button>
+    </form>
+
+    <div class="mt-4">
+        <a th:href="@{/organizador/eventos/{id}/atividades(id=${evento.id})}"
+           class="btn btn-secondary">Voltar para atividades</a>
+    </div>
+</main>
+
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+
+</body>
+</html>

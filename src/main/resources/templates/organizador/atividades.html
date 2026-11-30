@@ -1,3 +1,4 @@
+<!-- src/main/resources/templates/organizador/atividades.html -->
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/layout :: head('Atividades')}"></head>
@@ -56,6 +57,8 @@
           <td th:text="${a.cargaHoraria} + 'h'">2h</td>
           <td th:text="${a.vagas}">30</td>
           <td class="text-end">
+            <a th:href="@{/organizador/eventos/{eid}/atividades/{aid}/inscritos(eid=${evento.id}, aid=${a.id})}"
+               class="btn btn-sm btn-outline-secondary me-1">Inscritos</a>
             <a th:if="${evento.status.name() != 'ENCERRADO' and evento.status.name() != 'CANCELADO'}"
                th:href="@{/organizador/eventos/{eid}/atividades/{aid}/editar(eid=${evento.id}, aid=${a.id})}"
                class="btn btn-sm btn-outline-primary me-1">Editar</a>

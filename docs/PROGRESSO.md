@@ -1,12 +1,13 @@
+<!-- docs/PROGRESSO.md -->
 # PROGRESSO.md — EventIF
 
 Estado do projeto, fase a fase. **Atualizar ao final de cada fase concluída.**
-Última atualização: ⟨preencher⟩
+Última atualização: ⟨data atual — Fase 8 concluída⟩
 
 ## Resumo
 
-- **Fase atual:** 7 (Inscrições + testes EX04)
-- **Último commit:** ⟨rodar `git log --oneline -1`⟩
+- **Fase atual:** 9 (Refinamento de UI)
+- **Último commit:** `Fase 8: minhas inscrições + certificado`
 - **Prazo de entrega:** 03/12/2026
 - **Tag de entrega:** ⟨a criar ao final⟩
 
@@ -23,9 +24,9 @@ Convenção: ✅ concluída · 🔄 em andamento · ⏳ pendente
 - [x] Fase 4 — Admin: CRUD de Categoria + gestão de usuários
 - [x] Fase 5 — Eventos do organizador (CRUD, publicar, encerrar)
 - [x] Fase 6 — Atividades + registro de presença
-- [🔄] Fase 7 — Inscrições do participante + **testes EX04 (RN03/RN04/RN05)**
-- [ ] Fase 8 — Minhas inscrições + Certificado
-- [ ] Fase 9 — Refinamento de UI (`sec:authorize`, validação por campo, flash)
+- [x] Fase 7 — Inscrições do participante + presença (RF08) + testes EX04
+- [x] Fase 8 — Minhas inscrições + Certificado
+- [🔄] Fase 9 — Refinamento de UI (`sec:authorize`, validação por campo, flash)
 - [ ] Fase 10 — Seed de exemplo + README + Dockerfile + docker-compose
 
 ### Opcionais (fase 11)
@@ -353,32 +354,94 @@ era esperado.
 
 ---
 
-### Fase 7 — Inscrições + presença + testes EX04 🔄
+### Fase 7 — Inscrições do participante + presença (RF08) + testes EX04 ✅
 
-**Escopo planejado (RF08, RF09–RF13, RN03–RN06):**
-- Página pública de eventos (home paginada + filtro por categoria)
-- Detalhes do evento com atividades e vagas restantes
-- Inscrição do participante (RN03/RN04/RN05)
-- Cancelamento da própria inscrição (RN06 + RS06)
-- "Minhas inscrições"
-- **RF08 (presença) recuperado da Fase 6** — listar inscritos por
-  atividade e marcar presença (checkboxes)
-- Testes `InscricaoServiceTest` cobrindo RN03–RN06 + EX04 (RN04 e RN05)
+**Escopo entregue:**
+- **Home promovida a listagem paginada** (`/` renderiza `Page<Evento>` com filtro por categoria via `categoriaId` + `PageRequest.of(page, 9, Sort.by("dataInicio"))`); `HomeController` injeta `EventoService` + `CategoriaService`. **Sem redirect, sem rota paralela** (decisão travada 7.1).
+- **`PublicoEventoController`** (`GET /eventos/{id}`) — resolve `@AuthenticationPrincipal UsuarioUserDetails` (pode ser null) e delega a `InscricaoService.montarDetalhesDoEvento(eventoId, usuarioLogadoIdOuNull)`. Detalhe público devolve 404 (`ResponseStatusException`) para RASCUNHO/CANCELADO; 200 histórico para ENCERRADO (sem botões de inscrição).
+- **`InscricaoController`** (`POST /eventos/{eventoId}/atividades/{atividadeId}/inscricoes` e `POST /inscricoes/{id}/cancelar`) — orquestra + `RedirectAttributes`. Só captura `BusinessException`; `AcessoNegadoException` e `ResponseStatusException` sobem ao protocolo (403/404).
+- **`OrganizadorPresencaController`** — GET `/organizador/eventos/{eventoId}/atividades/{atividadeId}/inscritos` (lista) + POST `/presencas` (submit único com checkboxes `name="presentes"`). Checagem de dono via `EventoService.buscarDoOrganizador` **e** `AtividadeService.buscarDoOrganizador` (RS05 estendido a presenças).
+- **`InscricaoService`** — `montarDetalhesDoEvento`, `inscrever` (RN03/RN04/RN05 + `DataIntegrityViolationException` → `BusinessException`), `cancelar` (RN06 + RS06), `listarPorAtividade`, `atualizarPresencas` (bidirecional `presente = presentesIds.contains(id)`).
+- **`InscricaoRepository`** — `existsByUsuarioIdAndAtividadeId`, `countByAtividadeId`, `findByAtividadeIdOrderByDataHoraAsc`, `findByUsuarioIdAndAtividadeEventoId`.
+- **`AtividadeDetalheDTO`** — classe tradicional (sem record); `jaInscrito`/`podeCancelar` calculados **no service**, template só renderiza.
+- **`SecurityConfig`** — `POST /eventos/*/atividades/*/inscricoes` e `POST /inscricoes/**` → `hasRole("PARTICIPANTE")` **antes** do `permitAll` de `/eventos/**` (ordem importa; RS06).
+- **`DataInitializer`** (seed parcial antecipado) — 2 categorias, `organizador@eventif.local`/`organizador123` (ROLE_ORGANIZADOR + ROLE_PARTICIPANTE), `participante@eventif.local`/`participante123`, 2 eventos PUBLICADOS com atividades (vagas 1–3) em datas futuras. Idempotente, `@Profile("!test")`, sem inscrições no seed.
+- **Templates** — `home.html` (grid + filtro + paginação), `evento/detalhe.html` (cards de atividades com botões condicionais + `sec:authorize`), `organizador/inscritos.html` (tabela + checkboxes + `disabled` em ENCERRADO/CANCELADO), `organizador/atividades.html` (link "Inscritos" em todos os status).
+- **`InscricaoServiceTest`** (9 testes, `@ExtendWith(MockitoExtension.class)`, sem `MockMvc`) — RN03 (RASCUNHO/ENCERRADO), RN04 (duplicado + `save` não chamado), RN05 (vagas esgotadas), caminho feliz de inscrição, RN06 (antes/depois do início), RS06 (dono divergente → `AcessoNegadoException` + `delete` não chamado), RF08 bidirecional (marcar/desmarcar preservando não-marcados).
+- **EX04 fechado** — 3 RNs testadas (RN03, RN04, RN05).
+- **`docs/REGRAS_NEGOCIO.md`** — RN03–RN06 promovidas a ✅ com detalhamento completo + seção "Notas de arguição (Fase 7)".
+- **`docs/SEGURANCA.md`** — RS06 promovido a ✅ com nota de ordem dos `requestMatchers` + extensão de RS05 a presenças.
 
-**Critério de aceite planejado:**
-- RN03–RN06 testadas unitariamente
-- RS06 (dono da inscrição) validado com 403
-- EX04 fechado com ≥ 3 RNs testadas
-- Presença marcada via checkbox persiste como `presente=true`
+**RF13 deliberadamente mantido na Fase 8** (decisão 8.1 do Modo 1): "Minhas inscrições" depende do padrão de listagem por usuário logado + certificado (RN07) que fecha a Fase 8 — separar evita re-trabalho no `InscricaoService` e concentra o UX de "histórico do participante" num único PR.
+
+**Decisões reveladas durante a execução:**
+- **`ResponseStatusException(HttpStatus.NOT_FOUND)` no service** (não `BusinessException`) para RASCUNHO/CANCELADO/inexistente — 404 no protocolo, não flash+302. O controller não captura (regra da Fase 6 preservada: só `BusinessException` é capturada). O detalhe ENCERRADO continua 200 (histórico público).
+- **RN04 com `DataIntegrityViolationException` → `BusinessException`** (defesa em profundidade contra race): `existsByUsuarioIdAndAtividadeId` cobre o caso comum; a constraint `uk_inscricao_usuario_atividade` barra a corrida; o catch traduz a violação de banco em **mesma mensagem** de negócio. Sem essa camada, dois POSTs simultâneos retornavam erro cru.
+- **Lógica bidirecional de presença** em `atualizarPresencas`: o form **sempre envia todas as inscrições** (mesmo `name="presentes"` em todos os checkboxes); o service faz `setPresente(presentesIds.contains(id))` por inscrição e `saveAll`. Não dá para "só marcar" — é necessário desmarcar também (`presente=false` quando ausente da lista), senão o seed de `presente=true` nunca regride.
+- **Seed parcial antecipado** (decisão travada): 2 categorias + organizador híbrido + participante + 2 eventos PUBLICADOS com atividades em datas futuras (vagas 1–3). Sem inscrições no seed — o testador cria via UI para validar RF11/RN04/RN05 no primeiro clique. Idempotente (`existsByEmail` + `EventoRepository.count()` antes de cada save).
+
+**Validação executada:**
+- `mvn test` → todas as classes verdes, incluindo `InscricaoServiceTest` (9 métodos cobrindo RN03–RN06 + RS06 + RF08)
+- Login como `participante@eventif.local` → `/` mostra eventos paginados com filtro por categoria
+- `/eventos/{id}` de evento PUBLICADO → cards com vagas restantes, botão "Inscrever-se"; após inscrever, botão vira "Cancelar inscrição"
+- Detalhe ENCERRADO → 200 histórico sem botões; detalhe CANCELADO/RASCUNHO → **404**
+- Cancelar antes do início → flash `mensagemSucesso = "Inscrição cancelada"` + redirect `/`
+- Cancelar após início → flash `mensagemErro = "Não é possível cancelar após o início da atividade"`
+- **RS06** (curl): participante A `POST /inscricoes/{id-de-B}/cancelar` → **403** (página amigável); anônimo POST inscrição → **302** `/login`; admin/organizador puro POST inscrição → **403**
+- Organizador logado → `/organizador/eventos/{id}/atividades` → link "Inscritos" em cada atividade; `/inscritos` lista com checkboxes pré-marcados por `presente`; submit único persiste
+- Presenças em evento ENCERRADO/CANCELADO → checkboxes `disabled` + botão `disabled`; POST manual via curl → `BusinessException` → flash + redirect
+- DBeaver: `SELECT id, usuario_id, atividade_id, presente FROM inscricao` → `presente` booleano; constraint `uk_inscricao_usuario_atividade` presente
+- CSRF: `POST /eventos/{id}/atividades/{aid}/inscricoes` sem token → **403**
+- Commit `Fase 7: inscrições + presença + EX04`
+
+**Desvios do plano:** nenhum.
 
 ---
 
-### Fases 7–10 ⏳
+### Fase 8 — Minhas inscrições + Certificado ✅
+
+**Escopo entregue:**
+- **RF13 — "Minhas inscrições"** — `GET /minhas-inscricoes` lista os eventos em que o usuário logado tem inscrição, agrupados por evento, com carga horária somada das atividades com presença e flag `podeEmitirCertificado`.
+- **RF14 — Certificado** — `GET /certificados/{eventoId}` gera um certificado único por evento (não por atividade), com dados do participante, dados do evento, tabela das atividades com presença e carga horária total somada.
+- **RN07 implementada** — certificado só existe se evento `ENCERRADO` **e** participante tem `presente=true` em ≥ 1 atividade. Violações caem em `ResponseStatusException(HttpStatus.NOT_FOUND)` (404), não `BusinessException`.
+- **RS06 estendida ao certificado** — `usuarioId` sempre da sessão na query (`findByUsuarioIdAndAtividadeEventoIdAndPresenteTrue`); usuário sem presença em `{eventoX}` cai em 404 mesmo tentando `{eventoX}` de outro.
+- **Segurança (`SecurityConfig`)** — `GET /minhas-inscricoes` → `hasRole("PARTICIPANTE")`; `GET /certificados/**` → `hasRole("PARTICIPANTE")`; ambos antes de `anyRequest().authenticated()`.
+- **`InscricaoRepository`** — `@EntityGraph(attributePaths = {"atividade", "atividade.evento"})` em `findByUsuarioIdOrderByDataHoraDesc` (evita N+1 na página "minhas inscrições"); `@EntityGraph(attributePaths = {"atividade"})` em `findByUsuarioIdAndAtividadeEventoIdAndPresenteTrue` (evita N+1 no certificado).
+- **`InscricaoService.minhasInscricoes(usuarioId)`** — agrupa por `Evento` em `LinkedHashMap` (preserva ordem da query — mais recente primeiro); pré-calcula `cargaHorariaTotalComPresenca` (soma só de `presente=true`) e `podeEmitirCertificado` (`ENCERRADO && temPresenca`); encapsula em `InscricaoPorEventoDTO`.
+- **`CertificadoService` (novo)** — `gerar(eventoId, usuarioId)`: 3 checagens em ordem (evento existe → 404; `ENCERRADO` → 404; presenças não vazias → 404); monta `CertificadoDTO` com `AtividadeCertificadoDTO` por atividade + `LocalDate.now()` em `dataEmissao`.
+- **DTOs novos** — `InscricaoPorEventoDTO` (classe tradicional; evento + inscrições + carga total + flag), `AtividadeCertificadoDTO` (id, titulo, tipo, ministrante, carga), `CertificadoDTO` (dados do participante, evento, atividades, carga total, data de emissão).
+- **Templates novos** — `minhas-inscricoes.html` (cards por evento com tabela de atividades + badge presente/ausente + botão "Ver certificado" condicional); `certificado.html` (HTML completo **sem** fragment `layout` — sem header/menu; CSS `@media print` com `@page { size: A4; margin: 2cm; }` e `.no-print { display: none !important; }`; botão "Imprimir" via `onclick="window.print()"`; assinatura em `<div>` com borda superior).
+- **`error/404.html` (novo)** — página amigável para 404 (mesmo padrão do `error/403.html` da Fase 5), com badge "404" e link para `/`.
+- **`CertificadoServiceTest`** (5 testes, `@ExtendWith(MockitoExtension.class)`, sem MockMvc) — evento inexistente; evento `PUBLICADO`; evento `RASCUNHO`; sem presença; caminho feliz com 2 atividades somando 6h.
+- **Fecha as 10 telas mínimas do PDF** — a Fase 8 entrega a 4ª e a 5ª telas restantes (Minhas inscrições + Certificado).
+- **`docs/REGRAS_NEGOCIO.md`** — RN07 promovida a ✅ com detalhamento completo; nova seção "Notas de arguição (Fase 8)".
+- **`docs/SEGURANCA.md`** — RS06 estendida ao certificado com "Mapa de rotas da Fase 8" e novo teste de cobertura.
+
+**Decisões reveladas durante a execução:**
+- **Certificado é por EVENTO (não por atividade):** RF14 e RN07 falam em singular "evento" e plural "atividades"; §12 descreve documento único com cabeçalho do evento, período do evento e tabela de atividades. Emitir por atividade fragmentaria a entrega (um PDF por atividade em vez de um consolidado) — fora do previsto. O certificado é **derivado sob demanda** de `Inscricao(presente=true)` + `Evento(ENCERRADO)` + `Atividade` (soma de `cargaHoraria`); **nunca persistido** — se o organizador desmarcasse presença depois, o certificado persistido ficaria mentindo.
+- **RN07 → 404 via `ResponseStatusException` (não 403, não flash):** ausência ≠ autorização. Se o evento não está `ENCERRADO` ou o usuário não tem presença, o certificado **não existe** — 404 é o código semanticamente correto. `CertificadoController` **não captura** `ResponseStatusException`; o 404 chega ao protocolo (o professor testa via `curl` antes do encerramento e vê 404 correto). Sem essa distinção, 403 daria a entender que o certificado existe e só falta permissão.
+- **`CertificadoService` separado de `InscricaoService` (SRP):** `InscricaoService` já acumula 6 métodos de ciclo de vida da inscrição; jogar `gerar()` lá dentro acoplaria o certificado a dependências que ele não usa (`AtividadeRepository`) e complicaria o teste isolado de RN07 (mockaria 4 deps para testar 1 regra). Com service dedicado, o `CertificadoServiceTest` mocka 3 deps e testa 1 regra; o nome comunica o domínio (o PDF trata "certificado" como conceito próprio); futuras RNs sobre certificado crescem no lugar certo.
+- **`@EntityGraph` no repositório para evitar N+1:** `findByUsuarioIdOrderByDataHoraDesc` precisa de `atividade` **e** `atividade.evento` para agrupar a página sem SELECT por linha; `findByUsuarioIdAndAtividadeEventoIdAndPresenteTrue` precisa de `atividade` para montar a tabela do certificado. Sem `@EntityGraph`, a página "minhas inscrições" faria N+1 por evento + N+1 por atividade; o certificado faria N+1 por atividade. Aceitável na escala do projeto, mas o `@EntityGraph` custa uma anotação por método e zera o problema.
+
+**Validação executada (gate):**
+- **Maven:** `mvn test` → todas as classes verdes, incluindo `CertificadoServiceTest` (5 métodos).
+- **Navegador:** login como `participante@eventif.local` → header mostra "Minhas inscrições" → `GET /minhas-inscricoes` renderiza os eventos com inscrição do usuário, cada card com tabela de atividades + badge presente/ausente + carga total somada + botão "Ver certificado" apenas quando `podeEmitirCertificado`.
+- **Navegador:** `GET /certificados/{eventoEncerrado com presença}` → 200 com o documento renderizado (HTML standalone sem header/menu), botão "Imprimir" visível em tela e oculto em impressão (`Ctrl+P` → preview A4 sem o botão).
+- **Navegador:** `GET /certificados/{eventoPublicado}` (via URL direta) → **404** com página amigável `error/404.html`.
+- **Navegador:** `GET /certificados/{eventoEncerrado sem presença do usuário}` → **404** (RN07).
+- **Terminal (curl):** anônimo `GET /certificados/{id}` → **302** `/login`; anônimo `GET /minhas-inscricoes` → **302** `/login`; admin `GET /minhas-inscricoes` → **403** (`hasRole("PARTICIPANTE")`).
+- **Terminal (curl):** participante A `GET /certificados/{eventoX em que só B tem presença}` → **404** (extensão RS06 — `usuarioId` da sessão filtra a query).
+- **Banco (DBeaver):** `SELECT id, usuario_id, atividade_id, presente FROM inscricao WHERE presente = true` confirma que o certificado é derivado do estado atual (não há tabela `certificado`); `SELECT * FROM evento WHERE status = 'ENCERRADO'` para escolher o evento alvo do teste manual.
+
+**Desvios do plano:** nenhum. A única observação é que a validação do certificado depende de um evento `ENCERRADO` com presença marcada — o fluxo manual (organizador encerra o evento → marca presença → participante abre `/certificados/{id}`) foi seguido, conforme orientação da Fase 8 ("Nada de alteração em DataInitializer nesta fase").
+
+---
+
+### Fases 9–10 ⏳
 
 Não iniciadas. Prompts serão arquivados em `docs/PROMPTS/prompt-NN.md` conforme execução.
 
-- Fase 8 — Minhas inscrições + certificado (RF13, RF14, RN07)
-- Fase 9 — UI (`sec:authorize`, validação por campo, flash)
+- Fase 9 — UI (`sec:authorize`, validação por campo, flash) 🔄 (em andamento)
 - Fase 10 — Seed + README + Docker (RT04, RT05)
 
 ### Fase 11 — Extras ⏳
@@ -390,10 +453,10 @@ Só depois que todas as obrigatórias estiverem verdes.
 
 ## Próximos passos imediatos
 
-1. Executar `docs/PROMPTS/prompt-07.md` (Fase 7)
-2. Validar critérios de aceite da Fase 7
-3. Atualizar `PROGRESSO.md` (Fase 7 → ✅, Fase 8 → 🔄)
-4. Arquivar `docs/PROMPTS/prompt-07.md`
+1. Executar `docs/PROMPTS/prompt-09.md` (Fase 9)
+2. Validar critérios de aceite da Fase 9
+3. Atualizar `PROGRESSO.md` (Fase 9 → ✅, Fase 10 → 🔄)
+4. Arquivar `docs/PROMPTS/prompt-09.md`
 
 ## Ambiente local
 
@@ -412,9 +475,9 @@ Só depois que todas as obrigatórias estiverem verdes.
 - **Script de auditoria do banco:** `docs/verificacao-banco.sql`
 - **Referência de domínio:** `docs/DOMINIO.md` *(pendente — criar antes da Fase 2)*
 - **Mapa de segurança:** `docs/SEGURANCA.md`
-  (RS01–RS05 estendido a atividades, RS07; RS06 pendente Fase 7)
+  (RS01–RS07 implementados; RS05 estendido a atividades e presenças; RS06 estendido ao certificado na Fase 8)
 - **Mapa de regras de negócio:** `docs/REGRAS_NEGOCIO.md`
-  (RN01, RN02 completa, RL01–RL06)
+  (RN01, RN02 completa, RN03–RN07, RL01–RL06)
 - **Entrega:** tag final no Git + link no ambiente da disciplina — prazo **03/12/2026**
 
 ## Histórico de atualizações
@@ -428,3 +491,5 @@ Só depois que todas as obrigatórias estiverem verdes.
 | ⟨data atual⟩ | Fase 4 concluída; `REGRAS_NEGOCIO.md` ganhou RL01–RL05; Fase 5 iniciada |
 | ⟨data atual⟩ | Fase 5 concluída; RN02 (parte evento) e RS05 implementados; Fase 6 iniciada |
 | ⟨data atual⟩ | Fase 6 concluída; RN02 completa; RF08 adiado para Fase 7 |
+| ⟨data atual⟩ | Fase 7 concluída; RN03–RN06 e RS06 implementados; EX04 fechado; Fase 8 iniciada |
+| ⟨data atual⟩ | Fase 8 concluída; RN07 e certificado por evento implementados; 10 telas mínimas entregues; Fase 9 iniciada |

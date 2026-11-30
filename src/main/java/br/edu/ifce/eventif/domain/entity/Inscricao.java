@@ -39,7 +39,7 @@ public class Inscricao {
     @JoinColumn(name = "atividade_id")
     private Atividade atividade;
 
-    protected Inscricao() {
+    public Inscricao() {
     }
 
     public Long getId() {

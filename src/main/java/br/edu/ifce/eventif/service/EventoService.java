@@ -2,8 +2,12 @@ package br.edu.ifce.eventif.service;
 
 import java.util.List;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import br.edu.ifce.eventif.domain.entity.Categoria;
 import br.edu.ifce.eventif.domain.entity.Evento;
@@ -157,5 +161,23 @@ public class EventoService {
             throw new BusinessException(
                     "A data de fim deve ser igual ou posterior à data de início");
         }
+    }
+        @Transactional(readOnly = true)
+    public Page<Evento> listarPublicadosPaginado(Long categoriaId, Pageable pageable) {
+        if (categoriaId == null) {
+            return eventoRepository.findByStatus(StatusEvento.PUBLICADO, pageable);
+        }
+        return eventoRepository.findByStatusAndCategoriaId(StatusEvento.PUBLICADO, categoriaId, pageable);
+    }
+
+    @Transactional(readOnly = true)
+    public Evento buscarPublicoPorId(Long id) {
+        Evento evento = eventoRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        if (evento.getStatus() == StatusEvento.RASCUNHO
+                || evento.getStatus() == StatusEvento.CANCELADO) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        }
+        return evento;
     }
 }

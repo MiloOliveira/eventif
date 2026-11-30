@@ -1,7 +1,9 @@
+// src/main/java/br/edu/ifce/eventif/config/SecurityConfig.java
 package br.edu.ifce.eventif.config;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
@@ -30,10 +32,14 @@ public class SecurityConfig {
     public SecurityFilterChain securityFilterChain(HttpSecurity http, PasswordEncoder passwordEncoder) throws Exception {
         http
                 .authorizeHttpRequests(auth -> auth
+                        .requestMatchers(HttpMethod.POST, "/eventos/*/atividades/*/inscricoes").hasRole("PARTICIPANTE")
+                        .requestMatchers(HttpMethod.POST, "/inscricoes/**").hasRole("PARTICIPANTE")
                         .requestMatchers("/", "/eventos/**", "/cadastro", "/login",
                                 "/css/**", "/js/**", "/images/**", "/error").permitAll()
                         .requestMatchers("/organizador/**").hasRole("ORGANIZADOR")
                         .requestMatchers("/admin/**").hasRole("ADMIN")
+                        .requestMatchers("/minhas-inscricoes").hasRole("PARTICIPANTE")
+                        .requestMatchers("/certificados/**").hasRole("PARTICIPANTE")
                         .anyRequest().authenticated()
                 )
                 .formLogin(form -> form

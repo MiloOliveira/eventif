@@ -1,0 +1,92 @@
+<!-- src/main/resources/templates/minhas-inscricoes.html -->
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+
+<head th:replace="~{fragments/layout :: head('Minhas inscrições')}"></head>
+
+<body class="d-flex flex-column min-vh-100">
+
+<header th:replace="~{fragments/layout :: header}"></header>
+
+<main class="container py-5 flex-grow-1">
+    <div th:replace="~{fragments/layout :: flash}"></div>
+
+    <h1 class="h3 mb-4">Minhas inscrições</h1>
+
+    <div th:if="${#lists.isEmpty(inscricoesPorEvento)}" class="alert alert-info">
+        Você ainda não tem inscrições.
+        <a th:href="@{/}">Ver eventos publicados</a>.
+    </div>
+
+    <div th:each="ipe : ${inscricoesPorEvento}" class="card mb-4">
+        <div class="card-header">
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <div>
+                    <h2 class="h5 mb-1">
+                        <a th:href="@{/eventos/{id}(id=${ipe.evento.id})}"
+                           th:text="${ipe.evento.titulo}">Evento</a>
+                    </h2>
+                    <div class="text-muted small">
+                        <span th:text="${ipe.evento.local}">Local</span>
+                        <span> · </span>
+                        <span th:text="${#temporals.format(ipe.evento.dataInicio, 'dd/MM/yyyy')}">Início</span>
+                        <span> a </span>
+                        <span th:text="${#temporals.format(ipe.evento.dataFim, 'dd/MM/yyyy')}">Fim</span>
+                    </div>
+                </div>
+                <span th:if="${ipe.evento.status.name() == 'PUBLICADO'}"
+                      class="badge bg-primary">Publicado</span>
+                <span th:if="${ipe.evento.status.name() == 'ENCERRADO'}"
+                      class="badge bg-secondary">Encerrado</span>
+            </div>
+        </div>
+
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th scope="col">Atividade</th>
+                            <th scope="col">Tipo</th>
+                            <th scope="col">Carga horária</th>
+                            <th scope="col">Presença</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr th:each="i : ${ipe.inscricoes}">
+                            <td th:text="${i.atividade.titulo}">Atividade</td>
+                            <td th:text="${i.atividade.tipo}">Tipo</td>
+                            <td>
+                                <span th:text="${i.atividade.cargaHoraria}">0</span>h
+                            </td>
+                            <td>
+                                <span th:if="${i.presente}" class="badge bg-success">Presente</span>
+                                <span th:unless="${i.presente}" class="badge bg-secondary">Ausente</span>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="card-footer d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <div>
+                <strong>Carga horária total com presença:</strong>
+                <span th:text="${ipe.cargaHorariaTotalComPresenca}">0</span>h
+            </div>
+            <div>
+                <a th:if="${ipe.podeEmitirCertificado}"
+                   th:href="@{/certificados/{id}(id=${ipe.evento.id})}"
+                   class="btn btn-primary">Ver certificado</a>
+                <span th:if="${!ipe.podeEmitirCertificado and ipe.evento.status.name() == 'ENCERRADO'}"
+                      class="text-muted small">Sem presença suficiente para certificado</span>
+            </div>
+        </div>
+    </div>
+</main>
+
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+
+</body>
+</html>

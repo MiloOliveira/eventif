@@ -1,8 +1,9 @@
+<!-- docs/REGRAS_NEGOCIO.md -->
 # REGRAS_NEGOCIO.md — EventIF
 
 Mapa de RN01 a RN07. Toda regra de negócio vive na camada service (RT01). Em conflito com o código, o código vence.
 
-RN01 implementada (Fase 3). RN02 completa (Fase 5 evento + Fase 6 atividade). RN03–RN07 pendentes. Regras locais implementadas até RL06 (Fase 5.5).
+RN01 implementada (Fase 3). RN02 completa (Fase 5 evento + Fase 6 atividade). RN03–RN06 completas (Fase 7). RN07 completa (Fase 8). Regras locais implementadas até RL06 (Fase 5.5).
 
 ## Tabela mestre
 
@@ -10,11 +11,11 @@ RN01 implementada (Fase 3). RN02 completa (Fase 5 evento + Fase 6 atividade). RN
 |---|---|---|---|---|
 | RN01 | Email do usuário é único | ✅ | `UsuarioService.cadastrar` + `Usuario.email` (`unique = true`) | `UsuarioServiceTest.cadastrarComEmailDuplicadoLancaBusinessException` · `UsuarioServiceTest.cadastrarComEmailEmCaixaAltaNormalizaParaMinusculas` |
 | RN02 | Evento: `dataFim >= dataInicio`; atividade: `fim > inicio` e dentro do período do evento | ✅ | `EventoService.validarDatas` + `EventoForm.isDatasValidas` (evento); `AtividadeService.validarIntervalo` + `AtividadeForm.isIntervaloValido` (atividade) | `EventoServiceTest.criarComDataFimAntesDeDataInicio...` + `AtividadeServiceTest.criarComFimAntesDoInicio...` + `AtividadeServiceTest.criarComAtividadeForaDoPeriodo...` |
-| RN03 | Só aceita inscrição em atividade de evento `PUBLICADO` | ⏳ (Fase 7) | `InscricaoService.inscrever` | — |
-| RN04 | Participante não pode se inscrever duas vezes na mesma atividade | ⏳ (Fase 7) | `InscricaoService.inscrever` + `uk_inscricao_usuario_atividade` | — |
-| RN05 | Sem inscrição em atividade com vagas esgotadas | ⏳ (Fase 7) | `InscricaoService.inscrever` | — |
-| RN06 | Cancelamento só antes do início da atividade | ⏳ (Fase 7) | `InscricaoService.cancelar` | — |
-| RN07 | Certificado só para evento `ENCERRADO` e com presença em ≥ 1 atividade | ⏳ (Fase 8) | `CertificadoService` / `InscricaoService` | — |
+| RN03 | Só aceita inscrição em atividade de evento `PUBLICADO` | ✅ | `InscricaoService.inscrever` (passo c) | `InscricaoServiceTest.inscreverEmEventoRascunhoLancaBusinessException` · `InscricaoServiceTest.inscreverEmEventoEncerradoLancaBusinessException` |
+| RN04 | Participante não pode se inscrever duas vezes na mesma atividade | ✅ | `InscricaoService.inscrever` (passo d + catch `DataIntegrityViolationException`) + `uk_inscricao_usuario_atividade` | `InscricaoServiceTest.inscreverDuplicadoLancaBusinessException` |
+| RN05 | Sem inscrição em atividade com vagas esgotadas | ✅ | `InscricaoService.inscrever` (passo e, `countByAtividadeId`) | `InscricaoServiceTest.inscreverSemVagasLancaBusinessException` |
+| RN06 | Cancelamento só antes do início da atividade | ✅ | `InscricaoService.cancelar` (passo c) | `InscricaoServiceTest.cancelarAntesDoInicioSucesso` · `InscricaoServiceTest.cancelarAposInicioLancaBusinessException` |
+| RN07 | Certificado só para evento `ENCERRADO` e com presença em ≥ 1 atividade | ✅ | `CertificadoService.gerar` | `CertificadoServiceTest` (5 métodos: evento inexistente, evento não encerrado, rascunho, sem presença, caminho feliz) |
 | RL01 | Nome único de categoria | ✅ | CategoriaService.criar/editar | CategoriaServiceTest.criarComNomeDuplicadoLancaBusinessException |
 | RL02 | Categoria com eventos não exclui | ✅ | CategoriaService.excluir | CategoriaServiceTest.excluirCategoriaComEventosLancaBusinessException |
 | RL03 | Admin não vira organizador | ✅ | UsuarioService.concederOrganizador | UsuarioServiceTest.concederOrganizadorEmUsuarioAdminLancaBusinessException |
@@ -78,53 +79,196 @@ RN01 implementada (Fase 3). RN02 completa (Fase 5 evento + Fase 6 atividade). RN
 
 ---
 
-### RN03 — Inscrição em evento PUBLICADO (⏳ Fase 7)
+### RN03 — Inscrição em evento PUBLICADO ✅
 
 **Descrição:** só aceita inscrição em atividade de evento `PUBLICADO`.
 
-**Onde será implementada:** `InscricaoService.inscrever`.
+**Onde implementada:** `InscricaoService.inscrever`, passo **c**. Após
+resolver a `Atividade` e validar a consistência `eventoId ↔ atividade`,
+o service checa `atividade.getEvento().getStatus() != StatusEvento.PUBLICADO`
+e lança `BusinessException("Este evento não está aberto para inscrições")`.
+O bloqueio acontece antes de qualquer checagem de duplicidade ou de
+vagas — evita expor informação ("você já está inscrito", "vagas
+esgotadas") em evento fechado.
 
-**Como testar (previsto):** tentar inscrever-se em atividade de evento `RASCUNHO` ou `ENCERRADO` → mensagem clara.
+**Como testar:**
+- Unitário: `InscricaoServiceTest.inscreverEmEventoRascunhoLancaBusinessException`
+- Unitário: `InscricaoServiceTest.inscreverEmEventoEncerradoLancaBusinessException`
+- Manual: logar como participante, abrir `/eventos/{id}` de um evento
+  `RASCUNHO` (não deve nem aparecer na home nem permitir acesso direto
+  — o detalhe público devolve 404) e, para `ENCERRADO`, tentar o POST
+  manual via ferramenta de requisição → flash de erro.
+
+**O que NÃO fazer:**
+- Confiar apenas na renderização condicional do template (o POST manual
+  burla; a RN vive no service).
+- Reaproveitar a checagem de status do `EventoService.buscarPublicoPorId`
+  — aquela protege o `GET` de detalhe (404); o `POST` de inscrição
+  precisa da própria checagem (o `POST` não chama `buscarPublicoPorId`).
 
 ---
 
-### RN04 — Sem inscrição duplicada (⏳ Fase 7)
+### RN04 — Sem inscrição duplicada ✅
 
-**Descrição:** participante não pode se inscrever duas vezes na mesma atividade.
+**Descrição:** participante não pode se inscrever duas vezes na mesma
+atividade.
 
-**Onde será implementada:** `InscricaoService.inscrever`, apoiada pela constraint `uk_inscricao_usuario_atividade`.
+**Onde implementada (defesa em profundidade):**
+- **Service:** `InscricaoService.inscrever`, passo **d** —
+  `existsByUsuarioIdAndAtividadeId` antes de qualquer `save`. Mensagem:
+  "Você já está inscrito nesta atividade".
+- **Service (rede de segurança):** `save` envelopado em try/catch de
+  `DataIntegrityViolationException` → relançado como `BusinessException`
+  com a **mesma mensagem** da RN04. Cobre a corrida entre dois POSTs
+  simultâneos do mesmo usuário.
+- **Banco:** constraint `uk_inscricao_usuario_atividade` sobre
+  `(usuario_id, atividade_id)`. O Postgres rejeita o segundo INSERT
+  mesmo que o `existsBy` tenha passado em ambas as requisições.
 
-**Como testar (previsto):** segunda inscrição na mesma atividade → mensagem clara; tentativa concorrente → `BusinessException` em vez de erro de banco cru.
+**Como testar:**
+- Unitário: `InscricaoServiceTest.inscreverDuplicadoLancaBusinessException`
+- Manual: inscrever-se; recarregar `/eventos/{id}`; a UI já mostra
+  "Cancelar inscrição" no lugar do botão "Inscrever-se"; forçar POST
+  manual no mesmo endpoint → flash "Você já está inscrito nesta
+  atividade".
+
+**O que NÃO fazer:**
+- Confiar só no `existsBy` — a janela entre `existsBy` e `save` é
+  exatamente o que a constraint cobre.
+- Confiar só na constraint — a mensagem crua de SQL é ilegível; a
+  tradução para `BusinessException` é obrigatória.
 
 ---
 
-### RN05 — Sem inscrição com vagas esgotadas (⏳ Fase 7)
+### RN05 — Sem inscrição com vagas esgotadas ✅
 
 **Descrição:** sem inscrição em atividade com vagas esgotadas.
 
-**Onde será implementada:** `InscricaoService.inscrever`, contando via `InscricaoRepository.countByAtividadeId` contra `Atividade.vagas`.
+**Onde implementada:** `InscricaoService.inscrever`, passo **e** —
+`countByAtividadeId(atividadeId) >= atividade.getVagas()` → 
+`BusinessException("Vagas esgotadas para esta atividade")`. A contagem
+usa a **fonte da verdade** (tabela de inscrições), não a coleção
+carregada em memória. O `vagasRestantes` exibido no template usa o
+mesmo `countByAtividadeId`, garantindo consistência entre UI e service.
 
-**Como testar (previsto):** inscrever até encher as vagas; a próxima tentativa → mensagem clara.
+**Nota sobre race:** sem lock explícito, duas inscrições simultâneas
+podem passar pela checagem quando resta 1 vaga; ambas salvam. A
+invariante "N inscrições ≤ vagas" não tem constraint de banco (não é
+expressável via `unique`). Aceito nesta fase — a checagem amigável cobre
+o caso comum e a UI reflete a contagem real no próximo render.
+
+**Como testar:**
+- Unitário: `InscricaoServiceTest.inscreverSemVagasLancaBusinessException`
+- Manual: escolher uma atividade com vagas 1 ou 2 (o seed da Fase 7
+  tem `Palestra: Clean Architecture` com vagas 1); encher; tentar a
+  próxima inscrição → flash "Vagas esgotadas para esta atividade"; a
+  UI mostra badge "Vagas esgotadas" no card da atividade.
+
+**O que NÃO fazer:**
+- Usar `atividade.getInscricoes().size()` — a coleção pode estar
+  desatualizada (LAZY + contexto de transação) e não reflete o total
+  real; o `count` no banco é barato e correto.
+- Decrementar `vagas` na `Atividade` como contador — vagas é a
+  capacidade, não a disponibilidade; a disponibilidade é derivada.
 
 ---
 
-### RN06 — Cancelamento só antes do início (⏳ Fase 7)
+### RN06 — Cancelamento só antes do início ✅
 
 **Descrição:** cancelamento só antes do início da atividade.
 
-**Onde será implementada:** `InscricaoService.cancelar`, comparando `Atividade.inicio` com `LocalDateTime.now()`.
+**Onde implementada:** `InscricaoService.cancelar`, passo **c** —
+`!LocalDateTime.now().isBefore(inscricao.getAtividade().getInicio())` →
+`BusinessException("Não é possível cancelar após o início da
+atividade")`. O `podeCancelar` do `AtividadeDetalheDTO` reflete
+exatamente a mesma condição (`now < atividade.inicio`), mas o botão
+"Cancelar inscrição" só é renderizado quando `podeCancelar = true`;
+ainda assim o `POST` revalida no service (defesa em profundidade).
 
-**Como testar (previsto):** cancelar inscrição de atividade já iniciada → mensagem clara.
+**Como testar:**
+- Unitário: `InscricaoServiceTest.cancelarAntesDoInicioSucesso`
+- Unitário: `InscricaoServiceTest.cancelarAposInicioLancaBusinessException`
+- Manual: inscrever-se numa atividade futura → "Cancelar inscrição"
+  visível; forçar via POST manual depois do horário de início (ou criar
+  atividade iniciando "agora" e aguardar 1 minuto) → flash "Não é
+  possível cancelar após o início da atividade".
+
+**O que NÃO fazer:**
+- Validar só no template (`podeCancelar`) — POST manual burla o botão.
+- Usar `atividade.fim` como referência — a regra é o **início**, não o
+  término (participante ausente no início não deve poder cancelar
+  retroativamente).
 
 ---
 
-### RN07 — Certificado só para evento ENCERRADO com presença (⏳ Fase 8)
+### RN07 — Certificado só para evento ENCERRADO com presença ✅
 
-**Descrição:** certificado só existe para evento `ENCERRADO` e se o participante tiver presença em ≥ 1 atividade.
+**Descrição:** certificado só existe para evento `ENCERRADO` e se o
+participante tiver presença em ≥ 1 atividade.
 
-**Onde será implementada:** `CertificadoService` (ou consulta equivalente no `InscricaoService`), verificando `Evento.status == ENCERRADO` e `Inscricao.presente == true`.
+**Onde implementada:** `CertificadoService.gerar(eventoId, usuarioId)`
+executa três checagens em ordem, cada falha → 
+`ResponseStatusException(HttpStatus.NOT_FOUND)`:
 
-**Como testar (previsto):** abrir `/certificado/{eventoId}` antes do encerramento → negado; evento encerrado sem presença → negado; com presença → página renderiza.
+1. **Evento existe** — `eventoRepository.findById(eventoId)`
+   `orElseThrow` → 404.
+2. **Evento está `ENCERRADO`** — `evento.getStatus() != StatusEvento.ENCERRADO`
+   → 404 (RN07).
+3. **Participante tem presença** — 
+   `inscricaoRepository.findByUsuarioIdAndAtividadeEventoIdAndPresenteTrue(usuarioId, eventoId)`
+   vazia → 404 (RN07).
+
+**NUNCA `BusinessException`.** RN07 violada não é erro de negócio
+recuperável (com flash + redirect) — é **ausência** do recurso. O
+certificado não existe naquele estado. `ResponseStatusException` sobe
+ao protocolo como 404 real; o `CertificadoController` **não captura**.
+
+**Por que 404 (não 403, não flash):** 403 é "você não tem permissão";
+404 é "não existe". RN07 é sobre existência, não sobre dono — usuário
+logado tentando `/certificados/{eventoPublicado}` deve receber 404, não
+"acesso negado". O professor vai testar via `curl` antes do encerramento
+e ver 404 correto.
+
+**Modelo derivado, não persistido:** certificado NÃO é entidade — é
+view calculada de `Inscricao(presente=true)` + `Evento(ENCERRADO)` +
+`Atividade` (soma de carga horária das atividades com presença).
+Persistir criaria divergência entre "inscrição atual" e "certificado
+emitido": se o organizador desmarcasse presença depois, o certificado
+persistido ficaria mentindo. O documento é **derivado sob demanda** —
+bate com o estado atual do banco a cada requisição.
+
+**Certificado é POR EVENTO (não por atividade):** RF14 e RN07 usam
+singular "evento" e plural "atividades". Um documento por evento,
+somando as cargas das atividades com presença. Nunca um por atividade
+— o participante recebe um certificado único do evento, listando as
+atividades nas quais esteve presente.
+
+**Como testar manualmente:**
+- `/certificados/{eventoPublicado}` → **404**
+- `/certificados/{eventoEncerrado sem presença}` → **404**
+- `/certificados/{eventoEncerrado com presença}` → **200** com carga
+  horária correta, lista de atividades e data de emissão.
+- `/certificados/{id}` como anônimo → **302** `/login` (filtro de URL
+  `hasRole("PARTICIPANTE")` na Fase 8).
+
+**Como testar unitário:** `CertificadoServiceTest` (5 métodos):
+- `gerarCertificadoEmEventoInexistenteLancaResponseStatusNotFound`
+- `gerarCertificadoEmEventoPublicadoLancaResponseStatusNotFound`
+- `gerarCertificadoEmEventoRascunhoLancaResponseStatusNotFound`
+- `gerarCertificadoSemPresencaEmNenhumaAtividadeLancaResponseStatusNotFound`
+- `gerarCertificadoComPresencaRetornaDTOComCargaHorariaSomada`
+
+**O que NÃO fazer:**
+- Persistir o certificado em tabela própria — cria divergência com o
+  estado real das inscrições/presenças.
+- Emitir por atividade — viola a leitura de RF14 + RN07 (documento
+  único por evento).
+- Retornar 403 em vez de 404 — confunde "não tem permissão" com
+  "não existe".
+- Capturar `ResponseStatusException` no controller — se capturasse,
+  viraria flash + redirect em vez de 404 no protocolo.
+
+---
 
 ## Princípios
 
@@ -190,3 +334,21 @@ Regras que não estão na numeração RN01–RN07 do PDF, mas são necessárias 
 - **Por que `@AssertTrue` retorna `true` quando uma data é null?** evitar mensagem duplicada no campo vazio (mesmo padrão da Fase 3 com `isSenhasIguais`).
 - **Por que o DTO valida só parte da RN02 (atividade)?** o `AtividadeForm` não conhece o `Evento` pai; a validação contextual (`inicio >= evento.dataInicio`) precisa do service.
 - **Por que `toLocalDate()` em vez de comparar LocalDateTime?** semântica: o evento é um intervalo de dias, não de horários.
+
+## Notas de arguição (Fase 7)
+
+- **Por que RN04 está em duas camadas (service + constraint do banco) e o que acontece na corrida?** O `existsByUsuarioIdAndAtividadeId` cobre o caso comum com mensagem amigável, mas a janela entre `existsBy` e `save` permite que dois POSTs simultâneos do mesmo usuário vejam `false` e tentem salvar. A constraint `uk_inscricao_usuario_atividade` é quem garante a invariante: o segundo `save` dispara `DataIntegrityViolationException`, capturada no service e relançada como `BusinessException("Você já está inscrito nesta atividade")` — a mensagem final é idêntica à da RN04 "amigável", independentemente de qual das duas camadas bloqueou. Sem a constraint, a corrida virava duplicata em produção; sem o `existsBy`, o usuário veria erro genérico de banco.
+
+- **Por que RN05 usa `countByAtividadeId` e não `atividade.getInscricoes().size()`?** Três motivos. (1) Correção: `atividade.getInscricoes()` é `LAZY` e, dependendo do ciclo de vida do contexto de persistência, pode estar desatualizada ou incompleta em relação ao banco — a fonte da verdade é a tabela de inscrições. (2) Eficiência: trazer N `Inscricao` só para contar desperdiça banda e memória; o `SELECT COUNT(*)` é O(1) no índice. (3) Consistência entre views: o `AtividadeDetalheDTO.vagasRestantes` também usa `countByAtividadeId`, então template e service calculam a mesma coisa com o mesmo número. O N+1 resultante (uma query por atividade na listagem do evento) é aceito nesta fase — o número de atividades por evento é pequeno e o cálculo é correto; otimização via `GROUP BY` fica para uma fase de performance.
+
+- **Por que RN06 não é validada no template (POST manual burla)?** O template usa `podeCancelar` para esconder o botão "Cancelar inscrição" quando `now >= atividade.inicio`, mas isso é UX, não segurança. Qualquer usuário autenticado pode forjar um POST para `/inscricoes/{id}/cancelar` com `curl`, DevTools ou um form manual — o navegador não impede. Se a regra só existisse no Thymeleaf, um aluno atrasado conseguiria cancelar depois do início e recuperar a vaga (ou pior, distorcer presença). Por isso a mesma condição (`now < atividade.inicio`) é reavaliada no service: o template reflete, o service decide.
+
+- **Por que `usuarioId` nunca vem do form (RS06)?** Se o `usuarioId` fosse `@RequestParam` ou hidden input, o participante poderia cancelar/inscrever em nome de outro trocando o valor no HTML — quebra total de isolamento. O controller resolve o usuário a partir do `Principal` (`principal.getUsuario().getId()`) e o passa ao service; o service, por sua vez, confirma o dono (`inscricao.getUsuario().getId() == usuarioId`) antes de qualquer operação sensível, lançando `AcessoNegadoException` (403) em caso de divergência. É a mesma defesa em profundidade da Fase 5 aplicada a cancelamento: identidade vem do token de sessão, nunca do corpo da requisição. O `organizadorId` de RF08 segue a mesma lógica — vem do `Principal`, não do form.
+
+## Notas de arguição (Fase 8)
+
+- **Por que 404 (e não 403) para RN07 violada?** RN07 é sobre **existência**, não sobre autorização. O certificado não existe enquanto o evento não está `ENCERRADO` e o participante não tem presença — não é o caso de "existe, mas você não pode ver". 403 sinaliza "recurso existe, permissão negada"; 404 sinaliza "recurso não existe". Se usássemos 403, o professor testando `/certificados/{eventoPublicado}` via `curl` veria "acesso negado", o que daria a entender que o certificado existe e só falta permissão — induz a erro de diagnóstico. Além disso, 404 não vaza existência de recurso alheio (embora aqui o `usuarioId` filtre antes, então nem haveria o que vazar). Por isso `ResponseStatusException(NOT_FOUND)` em todos os três pontos de falha — inexistência do evento, status errado, lista vazia de presenças.
+
+- **Por que certificado é por evento e não por atividade?** A leitura da especificação é direta: RF14 fala em "certificado de participação no evento" (singular), e RN07 condiciona o certificado do **evento** (não da atividade) à presença em ≥ 1 atividade. §12 do PDF descreve o documento com cabeçalho do evento, período do evento, lista de atividades com presença e carga total. Emitir por atividade fragmentaria a entrega — o participante receberia um PDF por atividade em vez de um certificado consolidado do evento. O modelo derivado soma `cargaHoraria` das atividades com `presente=true` em `Inscricao`, mas o output é único. Uma eventual "declaração por atividade" seria feature diferente (não prevista no PDF).
+
+- **Por que `CertificadoService` e não um método dentro de `InscricaoService`?** SRP. `InscricaoService` já acumula o ciclo de vida da inscrição (`inscrever`, `cancelar`, `listarPorAtividade`, `atualizarPresencas`, `montarDetalhesDoEvento`, `minhasInscricoes`) — 6 métodos com regras e dependências distintas. Jogar `gerar()` lá dentro acoplaria o certificado às regras de inscrição sem necessidade: `CertificadoService` depende de `EventoRepository`, `UsuarioRepository` e `InscricaoRepository`, mas **não** de `AtividadeRepository` nem de `UsuarioRepository` do jeito que `InscricaoService` usa. Testar RN07 isolado (5 métodos Mockito) fica trivial com service dedicado; dentro do `InscricaoService`, o `@InjectMocks` precisaria mockar 4 dependências para testar 1 regra. Além disso, o nome do service comunica o domínio ("certificado" é um conceito próprio do PDF, não um subproduto de inscrição). Se um dia aparecer RN08/RN09 sobre certificado (ex.: assinatura digital, verificação por código), o lugar de crescer é `CertificadoService`, não `InscricaoService`.

@@ -1,5 +1,7 @@
+<!-- src/main/resources/templates/home.html -->
 <!DOCTYPE html>
-<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
 
 <head th:replace="~{fragments/layout :: head('Início')}"></head>
 
@@ -11,13 +13,76 @@
     <div th:replace="~{fragments/layout :: flash}"></div>
 
     <div class="py-4">
-        <h1 class="mb-3">Bem-vindo ao EventIF</h1>
+        <h1 class="mb-3">Eventos publicados</h1>
         <p class="lead">
-            Sistema de Gestão de Eventos Acadêmicos do IFCE para divulgar eventos,
-            gerenciar inscrições em atividades, controlar presença e emitir certificados.
+            Confira os eventos acadêmicos do IFCE disponíveis para inscrição.
         </p>
-        <p class="text-muted">Em construção — as funcionalidades serão liberadas por fase.</p>
     </div>
+
+    <form method="get" th:action="@{/}" class="row g-2 align-items-end mb-4">
+        <div class="col-md-4">
+            <label for="categoriaId" class="form-label">Categoria</label>
+            <select id="categoriaId" name="categoriaId" class="form-select">
+                <option value="">Todas</option>
+                <option th:each="c : ${categorias}"
+                        th:value="${c.id}"
+                        th:text="${c.nome}"
+                        th:selected="${categoriaId != null and c.id == categoriaId}">
+                    Categoria
+                </option>
+            </select>
+        </div>
+        <div class="col-md-2">
+            <button type="submit" class="btn btn-primary w-100">Filtrar</button>
+        </div>
+    </form>
+
+    <div th:if="${pagina.totalElements == 0}" class="alert alert-info">
+        Nenhum evento publicado no momento.
+    </div>
+
+    <div class="row g-4" th:if="${pagina.totalElements > 0}">
+        <div class="col-md-4" th:each="e : ${pagina.content}">
+            <div class="card h-100">
+                <div class="card-body d-flex flex-column">
+                    <h5 class="card-title">
+                        <a th:href="@{/eventos/{id}(id=${e.id})}" th:text="${e.titulo}">Título</a>
+                    </h5>
+                    <p class="text-muted mb-1" th:text="${e.categoria.nome}">Categoria</p>
+                    <p class="mb-1">
+                        <span th:text="${#temporals.format(e.dataInicio, 'dd/MM/yyyy')}">Início</span>
+                        <span> a </span>
+                        <span th:text="${#temporals.format(e.dataFim, 'dd/MM/yyyy')}">Fim</span>
+                    </p>
+                    <p class="mb-2" th:text="${e.local}">Local</p>
+                    <span class="badge bg-success align-self-start">PUBLICADO</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <nav class="mt-4" th:if="${pagina.totalPages > 1}" aria-label="Paginação">
+        <ul class="pagination justify-content-center">
+            <li class="page-item" th:classappend="${pagina.first} ? 'disabled'">
+                <a class="page-link"
+                   th:href="@{/(page=${pagina.number - 1}, categoriaId=${categoriaId})}">
+                    Anterior
+                </a>
+            </li>
+            <li class="page-item disabled">
+                <span class="page-link">
+                    Página <span th:text="${pagina.number + 1}">1</span>
+                    de <span th:text="${pagina.totalPages}">1</span>
+                </span>
+            </li>
+            <li class="page-item" th:classappend="${pagina.last} ? 'disabled'">
+                <a class="page-link"
+                   th:href="@{/(page=${pagina.number + 1}, categoriaId=${categoriaId})}">
+                    Próxima
+                </a>
+            </li>
+        </ul>
+    </nav>
 </main>
 
 <footer th:replace="~{fragments/layout :: footer}"></footer>
