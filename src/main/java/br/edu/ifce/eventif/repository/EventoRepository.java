@@ -25,4 +25,6 @@ public interface EventoRepository extends JpaRepository<Evento, Long> {
 
     List<Evento> findByOrganizadorIdAndStatusNotOrderByDataInicioDesc(
             Long organizadorId, StatusEvento status);
+
+    boolean existsByTitulo(String titulo);
 }

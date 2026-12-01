@@ -2,6 +2,7 @@
 package br.edu.ifce.eventif.config;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.context.annotation.Configuration;
@@ -12,6 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 import br.edu.ifce.eventif.domain.entity.Atividade;
 import br.edu.ifce.eventif.domain.entity.Categoria;
 import br.edu.ifce.eventif.domain.entity.Evento;
+import br.edu.ifce.eventif.domain.entity.Inscricao;
 import br.edu.ifce.eventif.domain.entity.Perfil;
 import br.edu.ifce.eventif.domain.entity.Usuario;
 import br.edu.ifce.eventif.domain.enums.RoleNome;
@@ -19,6 +21,7 @@ import br.edu.ifce.eventif.domain.enums.StatusEvento;
 import br.edu.ifce.eventif.domain.enums.TipoAtividade;
 import br.edu.ifce.eventif.repository.CategoriaRepository;
 import br.edu.ifce.eventif.repository.EventoRepository;
+import br.edu.ifce.eventif.repository.InscricaoRepository;
 import br.edu.ifce.eventif.repository.PerfilRepository;
 import br.edu.ifce.eventif.repository.UsuarioRepository;
 
@@ -30,17 +33,20 @@ public class DataInitializer implements CommandLineRunner {
     private final UsuarioRepository usuarioRepository;
     private final CategoriaRepository categoriaRepository;
     private final EventoRepository eventoRepository;
+    private final InscricaoRepository inscricaoRepository;
     private final PasswordEncoder passwordEncoder;
 
     public DataInitializer(PerfilRepository perfilRepository,
                            UsuarioRepository usuarioRepository,
                            CategoriaRepository categoriaRepository,
                            EventoRepository eventoRepository,
+                           InscricaoRepository inscricaoRepository,
                            PasswordEncoder passwordEncoder) {
         this.perfilRepository = perfilRepository;
         this.usuarioRepository = usuarioRepository;
         this.categoriaRepository = categoriaRepository;
         this.eventoRepository = eventoRepository;
+        this.inscricaoRepository = inscricaoRepository;
         this.passwordEncoder = passwordEncoder;
     }
 
@@ -53,20 +59,12 @@ public class DataInitializer implements CommandLineRunner {
             }
         }
 
-        if (!usuarioRepository.existsByEmail("admin@eventif.local")) {
-            Perfil admin = perfilRepository.findByNome(RoleNome.ROLE_ADMIN.name())
-                    .orElseThrow(() -> new IllegalStateException("Perfil ROLE_ADMIN não encontrado"));
-            Usuario u = new Usuario("Administrador", "admin@eventif.local",
-                    passwordEncoder.encode("admin123"));
-            u.setAtivo(true);
-            u.getPerfis().add(admin);
-            usuarioRepository.save(u);
-        }
+        criarUsuarioSeNaoExiste(
+                "Administrador", "admin@eventif.local", "admin123",
+                RoleNome.ROLE_ADMIN);
 
-        if (categoriaRepository.count() == 0) {
-            categoriaRepository.save(new Categoria("Semana Acadêmica"));
-            categoriaRepository.save(new Categoria("Workshop"));
-        }
+        criarCategoriaSeNaoExiste("Semana Acadêmica");
+        criarCategoriaSeNaoExiste("Workshop");
 
         if (!usuarioRepository.existsByEmail("organizador@eventif.local")) {
             Perfil org = perfilRepository.findByNome(RoleNome.ROLE_ORGANIZADOR.name())
@@ -81,110 +79,136 @@ public class DataInitializer implements CommandLineRunner {
             usuarioRepository.save(u);
         }
 
-        if (!usuarioRepository.existsByEmail("participante@eventif.local")) {
-            Perfil part = perfilRepository.findByNome(RoleNome.ROLE_PARTICIPANTE.name())
-                    .orElseThrow(() -> new IllegalStateException("Perfil ROLE_PARTICIPANTE não encontrado"));
-            Usuario u = new Usuario("Participante EventIF", "participante@eventif.local",
-                    passwordEncoder.encode("participante123"));
-            u.setAtivo(true);
-            u.getPerfis().add(part);
-            usuarioRepository.save(u);
+        criarUsuarioSeNaoExiste(
+                "Participante EventIF", "participante@eventif.local", "participante123",
+                RoleNome.ROLE_PARTICIPANTE);
+
+        criarEventoSeNaoExiste("Semana de Tecnologia 2026");
+        criarEventoSeNaoExiste("Workshop de Arquitetura");
+
+        System.out.println("DataInitializer: seed verificado (dados existentes preservados, faltantes criados).");
+    }
+
+    private void criarUsuarioSeNaoExiste(String nome, String email, String senha, RoleNome role) {
+        if (usuarioRepository.existsByEmail(email)) {
+            return;
+        }
+        Perfil p = perfilRepository.findByNome(role.name())
+                .orElseThrow(() -> new IllegalStateException("Perfil " + role.name() + " não encontrado"));
+        Usuario u = new Usuario(nome, email, passwordEncoder.encode(senha));
+        u.setAtivo(true);
+        u.getPerfis().add(p);
+        usuarioRepository.save(u);
+    }
+
+    private void criarCategoriaSeNaoExiste(String nome) {
+        if (categoriaRepository.findByNome(nome).isPresent()) {
+            return;
+        }
+        categoriaRepository.save(new Categoria(nome));
+    }
+
+    private void criarEventoSeNaoExiste(String titulo) {
+        if (eventoRepository.existsByTitulo(titulo)) {
+            return;
         }
 
-        if (eventoRepository.count() == 0) {
-            Usuario organizador = usuarioRepository.findByEmail("organizador@eventif.local")
-                    .orElseThrow(() -> new IllegalStateException("Organizador não encontrado"));
-            Categoria semana = categoriaRepository.findByNome("Semana Acadêmica")
-                    .orElseThrow(() -> new IllegalStateException("Categoria 'Semana Acadêmica' não encontrada"));
-            Categoria workshop = categoriaRepository.findByNome("Workshop")
-                    .orElseThrow(() -> new IllegalStateException("Categoria 'Workshop' não encontrada"));
+        Usuario organizador = usuarioRepository.findByEmail("organizador@eventif.local")
+                .orElseThrow(() -> new IllegalStateException("Organizador não encontrado"));
 
-            LocalDate hoje = LocalDate.now();
-
-            LocalDate inicio1 = hoje.plusDays(5);
-            LocalDate fim1 = hoje.plusDays(7);
-
-            Evento e1 = new Evento();
-            e1.setTitulo("Semana de Tecnologia 2026");
-            e1.setCategoria(semana);
-            e1.setOrganizador(organizador);
-            e1.setDataInicio(inicio1);
-            e1.setDataFim(fim1);
-            e1.setStatus(StatusEvento.PUBLICADO);
-            e1.setLocal("Auditório Central");
-
-            Atividade a11 = new Atividade();
-            a11.setTitulo("Palestra: IA aplicada");
-            a11.setTipo(TipoAtividade.PALESTRA);
-            a11.setMinistrante("Prof. X");
-            a11.setInicio(inicio1.atTime(19, 0));
-            a11.setFim(inicio1.atTime(21, 0));
-            a11.setCargaHoraria(2);
-            a11.setVagas(3);
-            a11.setEvento(e1);
-            e1.getAtividades().add(a11);
-
-            Atividade a12 = new Atividade();
-            a12.setTitulo("Minicurso: Spring Boot");
-            a12.setTipo(TipoAtividade.MINICURSO);
-            a12.setMinistrante("Prof. Y");
-            a12.setInicio(inicio1.plusDays(1).atTime(14, 0));
-            a12.setFim(inicio1.plusDays(1).atTime(18, 0));
-            a12.setCargaHoraria(4);
-            a12.setVagas(2);
-            a12.setEvento(e1);
-            e1.getAtividades().add(a12);
-
-            Atividade a13 = new Atividade();
-            a13.setTitulo("Oficina: Thymeleaf");
-            a13.setTipo(TipoAtividade.OFICINA);
-            a13.setMinistrante("Prof. Z");
-            a13.setInicio(inicio1.plusDays(2).atTime(9, 0));
-            a13.setFim(inicio1.plusDays(2).atTime(12, 0));
-            a13.setCargaHoraria(3);
-            a13.setVagas(2);
-            a13.setEvento(e1);
-            e1.getAtividades().add(a13);
-
-            eventoRepository.save(e1);
-
-            LocalDate inicio2 = hoje.plusDays(10);
-            LocalDate fim2 = hoje.plusDays(11);
-
-            Evento e2 = new Evento();
-            e2.setTitulo("Workshop de Arquitetura");
-            e2.setCategoria(workshop);
-            e2.setOrganizador(organizador);
-            e2.setDataInicio(inicio2);
-            e2.setDataFim(fim2);
-            e2.setStatus(StatusEvento.PUBLICADO);
-            e2.setLocal("Laboratório 3");
-
-            Atividade a21 = new Atividade();
-            a21.setTitulo("Palestra: Clean Architecture");
-            a21.setTipo(TipoAtividade.PALESTRA);
-            a21.setMinistrante("Prof. A");
-            a21.setInicio(inicio2.atTime(19, 0));
-            a21.setFim(inicio2.atTime(21, 0));
-            a21.setCargaHoraria(2);
-            a21.setVagas(1);
-            a21.setEvento(e2);
-            e2.getAtividades().add(a21);
-
-            Atividade a22 = new Atividade();
-            a22.setTitulo("Minicurso: DDD na prática");
-            a22.setTipo(TipoAtividade.MINICURSO);
-            a22.setMinistrante("Prof. B");
-            a22.setInicio(inicio2.plusDays(1).atTime(14, 0));
-            a22.setFim(inicio2.plusDays(1).atTime(17, 0));
-            a22.setCargaHoraria(3);
-            a22.setVagas(2);
-            a22.setEvento(e2);
-            e2.getAtividades().add(a22);
-
-            eventoRepository.save(e2);
+        if ("Semana de Tecnologia 2026".equals(titulo)) {
+            criarSemanaTecnologia(organizador);
+        } else if ("Workshop de Arquitetura".equals(titulo)) {
+            criarWorkshopArquitetura(organizador);
         }
+    }
 
-        System.out.println("DataInitializer: perfis, usuários, categorias e eventos verificados/criados.");
+    private void criarSemanaTecnologia(Usuario organizador) {
+        Categoria semana = categoriaRepository.findByNome("Semana Acadêmica")
+                .orElseThrow(() -> new IllegalStateException("Categoria 'Semana Acadêmica' não encontrada"));
+
+        LocalDate hoje = LocalDate.now();
+        LocalDate inicio = hoje.plusDays(5);
+
+        Evento e = new Evento();
+        e.setTitulo("Semana de Tecnologia 2026");
+        e.setCategoria(semana);
+        e.setOrganizador(organizador);
+        e.setDataInicio(inicio);
+        e.setDataFim(inicio.plusDays(2));
+        e.setStatus(StatusEvento.PUBLICADO);
+        e.setLocal("Auditório Central");
+
+        e.getAtividades().add(criarAtividade(
+                "Palestra: IA aplicada", TipoAtividade.PALESTRA, "Prof. X",
+                inicio.atTime(19, 0), inicio.atTime(21, 0), 2, 3, e));
+
+        e.getAtividades().add(criarAtividade(
+                "Minicurso: Spring Boot", TipoAtividade.MINICURSO, "Prof. Y",
+                inicio.plusDays(1).atTime(14, 0), inicio.plusDays(1).atTime(18, 0), 4, 2, e));
+
+        e.getAtividades().add(criarAtividade(
+                "Oficina: Thymeleaf", TipoAtividade.OFICINA, "Prof. Z",
+                inicio.plusDays(2).atTime(9, 0), inicio.plusDays(2).atTime(12, 0), 3, 2, e));
+
+        eventoRepository.save(e);
+    }
+
+    private void criarWorkshopArquitetura(Usuario organizador) {
+        Categoria workshop = categoriaRepository.findByNome("Workshop")
+                .orElseThrow(() -> new IllegalStateException("Categoria 'Workshop' não encontrada"));
+
+        LocalDate hoje = LocalDate.now();
+        LocalDate inicio = hoje.minusDays(10);
+
+        Evento e = new Evento();
+        e.setTitulo("Workshop de Arquitetura");
+        e.setCategoria(workshop);
+        e.setOrganizador(organizador);
+        e.setDataInicio(inicio);
+        e.setDataFim(inicio.plusDays(2));
+        e.setStatus(StatusEvento.ENCERRADO);
+        e.setLocal("Laboratório 3");
+
+        Atividade a1 = criarAtividade(
+                "Palestra: Clean Architecture", TipoAtividade.PALESTRA, "Prof. A",
+                inicio.atTime(14, 0), inicio.atTime(16, 0), 2, 1, e);
+        Atividade a2 = criarAtividade(
+                "Minicurso: DDD na prática", TipoAtividade.MINICURSO, "Prof. B",
+                inicio.plusDays(1).atTime(14, 0), inicio.plusDays(1).atTime(17, 0), 3, 2, e);
+
+        e.getAtividades().add(a1);
+        e.getAtividades().add(a2);
+
+        eventoRepository.save(e);
+
+        // Inscrição do participante com presença na atividade a1
+        Usuario participante = usuarioRepository.findByEmail("participante@eventif.local")
+                .orElseThrow(() -> new IllegalStateException("Participante não encontrado"));
+
+        if (!inscricaoRepository.existsByUsuarioIdAndAtividadeId(
+                participante.getId(), a1.getId())) {
+            Inscricao i = new Inscricao();
+            i.setUsuario(participante);
+            i.setAtividade(a1);
+            i.setDataHora(LocalDateTime.now().minusDays(9));
+            i.setPresente(true);
+            inscricaoRepository.save(i);
+        }
+    }
+
+    private Atividade criarAtividade(String titulo, TipoAtividade tipo, String ministrante,
+                                     LocalDateTime inicio, LocalDateTime fim,
+                                     int carga, int vagas, Evento evento) {
+        Atividade a = new Atividade();
+        a.setTitulo(titulo);
+        a.setTipo(tipo);
+        a.setMinistrante(ministrante);
+        a.setInicio(inicio);
+        a.setFim(fim);
+        a.setCargaHoraria(carga);
+        a.setVagas(vagas);
+        a.setEvento(evento);
+        return a;
     }
 }

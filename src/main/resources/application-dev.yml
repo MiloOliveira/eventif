@@ -1,8 +1,16 @@
 spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/eventif
+    username: postgres
+    password: postgres
+    driver-class-name: org.postgresql.Driver
   thymeleaf:
     cache: false
   jpa:
     show-sql: true
+  docker:
+    compose:
+      file: compose.yaml
 
 logging:
   level:
