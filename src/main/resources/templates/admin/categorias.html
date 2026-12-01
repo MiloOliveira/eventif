@@ -18,28 +18,30 @@
       Nenhuma categoria cadastrada.
     </div>
 
-    <table th:unless="${#lists.isEmpty(categorias)}" class="table table-striped">
-      <thead>
-        <tr>
-          <th>Nome</th>
-          <th class="text-end">Ações</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr th:each="c : ${categorias}">
-          <td th:text="${c.nome}">Workshop</td>
-          <td class="text-end">
-            <a th:href="@{/admin/categorias/{id}/editar(id=${c.id})}"
-               class="btn btn-sm btn-outline-primary me-1">Editar</a>
-            <form th:action="@{/admin/categorias/{id}/excluir(id=${c.id})}"
-                  method="post" class="d-inline"
-                  onsubmit="return confirm('Excluir esta categoria?');">
-              <button type="submit" class="btn btn-sm btn-outline-danger">Excluir</button>
-            </form>
-          </td>
-        </tr>
-      </tbody>
-    </table>
+    <div class="table-responsive" th:unless="${#lists.isEmpty(categorias)}">
+      <table class="table table-striped">
+        <thead>
+          <tr>
+            <th>Nome</th>
+            <th class="text-end">Ações</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr th:each="c : ${categorias}">
+            <td th:text="${c.nome}">Workshop</td>
+            <td class="text-end">
+              <a th:href="@{/admin/categorias/{id}/editar(id=${c.id})}"
+                 class="btn btn-sm btn-outline-primary me-1">Editar</a>
+              <form th:action="@{/admin/categorias/{id}/excluir(id=${c.id})}"
+                    method="post" class="d-inline"
+                    onsubmit="return confirm('Excluir esta categoria?');">
+                <button type="submit" class="btn btn-sm btn-outline-danger">Excluir</button>
+              </form>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
   </main>
 
   <footer th:replace="~{fragments/layout :: footer}"></footer>

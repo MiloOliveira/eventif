@@ -11,48 +11,50 @@
       <a th:href="@{/admin/categorias}" class="btn btn-outline-secondary">Categorias</a>
     </div>
 
-    <table class="table table-striped">
-      <thead>
-        <tr>
-          <th>Nome</th>
-          <th>Email</th>
-          <th>Perfis</th>
-          <th class="text-end">Ações</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr th:each="u : ${usuarios}">
-          <td th:text="${u.nome}">Fulano</td>
-          <td th:text="${u.email}">fulano@x.com</td>
-          <td>
-            <span th:each="p : ${u.perfis}"
-                  class="badge bg-secondary me-1"
-                  th:text="${p.nome}">ROLE_PARTICIPANTE</span>
-          </td>
-          <td class="text-end">
+    <div class="table-responsive">
+      <table class="table table-striped">
+        <thead>
+          <tr>
+            <th>Nome</th>
+            <th>Email</th>
+            <th>Perfis</th>
+            <th class="text-end">Ações</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr th:each="u : ${usuarios}">
+            <td th:text="${u.nome}">Fulano</td>
+            <td th:text="${u.email}">fulano@x.com</td>
+            <td>
+              <span th:each="p : ${u.perfis}"
+                    class="badge bg-secondary me-1"
+                    th:text="${p.nome}">ROLE_PARTICIPANTE</span>
+            </td>
+            <td class="text-end">
 
-            <!-- Tornar organizador: só se NÃO é admin E NÃO é organizador -->
-            <form th:if="${!u.perfis.![nome].contains('ROLE_ADMIN') and !u.perfis.![nome].contains('ROLE_ORGANIZADOR')}"
-                  th:action="@{/admin/usuarios/{id}/tornar-organizador(id=${u.id})}"
-                  method="post" class="d-inline">
-              <button type="submit" class="btn btn-sm btn-outline-primary">Tornar organizador</button>
-            </form>
+              <!-- Tornar organizador: só se NÃO é admin E NÃO é organizador -->
+              <form th:if="${!u.perfis.![nome].contains('ROLE_ADMIN') and !u.perfis.![nome].contains('ROLE_ORGANIZADOR')}"
+                    th:action="@{/admin/usuarios/{id}/tornar-organizador(id=${u.id})}"
+                    method="post" class="d-inline">
+                <button type="submit" class="btn btn-sm btn-outline-primary">Tornar organizador</button>
+              </form>
 
-            <!-- Retirar organizador: só se é organizador -->
-            <form th:if="${u.perfis.![nome].contains('ROLE_ORGANIZADOR')}"
-                  th:action="@{/admin/usuarios/{id}/retirar-organizador(id=${u.id})}"
-                  method="post" class="d-inline">
-              <button type="submit" class="btn btn-sm btn-outline-warning">Retirar organizador</button>
-            </form>
+              <!-- Retirar organizador: só se é organizador -->
+              <form th:if="${u.perfis.![nome].contains('ROLE_ORGANIZADOR')}"
+                    th:action="@{/admin/usuarios/{id}/retirar-organizador(id=${u.id})}"
+                    method="post" class="d-inline">
+                <button type="submit" class="btn btn-sm btn-outline-warning">Retirar organizador</button>
+              </form>
 
-            <!-- Admin: sem ação -->
-            <span th:if="${u.perfis.![nome].contains('ROLE_ADMIN')}"
-                  class="text-muted small">Administrador</span>
+              <!-- Admin: sem ação -->
+              <span th:if="${u.perfis.![nome].contains('ROLE_ADMIN')}"
+                    class="text-muted small">Administrador</span>
 
-          </td>
-        </tr>
-      </tbody>
-    </table>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
   </main>
 
   <footer th:replace="~{fragments/layout :: footer}"></footer>

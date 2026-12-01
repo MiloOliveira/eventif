@@ -34,46 +34,48 @@
       Nenhuma atividade cadastrada.
     </div>
 
-    <table th:unless="${#lists.isEmpty(atividades)}" class="table table-striped align-middle">
-      <thead>
-        <tr>
-          <th>Título</th>
-          <th>Tipo</th>
-          <th>Ministrante</th>
-          <th>Início</th>
-          <th>Fim</th>
-          <th>Carga</th>
-          <th>Vagas</th>
-          <th class="text-end">Ações</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr th:each="a : ${atividades}">
-          <td th:text="${a.titulo}">Palestra</td>
-          <td th:text="${a.tipo}">PALESTRA</td>
-          <td th:text="${a.ministrante}">Fulano</td>
-          <td th:text="${#temporals.format(a.inicio, 'dd/MM/yyyy HH:mm')}">01/12/2026 14:00</td>
-          <td th:text="${#temporals.format(a.fim, 'dd/MM/yyyy HH:mm')}">01/12/2026 15:30</td>
-          <td th:text="${a.cargaHoraria} + 'h'">2h</td>
-          <td th:text="${a.vagas}">30</td>
-          <td class="text-end">
-            <a th:href="@{/organizador/eventos/{eid}/atividades/{aid}/inscritos(eid=${evento.id}, aid=${a.id})}"
-               class="btn btn-sm btn-outline-secondary me-1">Inscritos</a>
-            <a th:if="${evento.status.name() != 'ENCERRADO' and evento.status.name() != 'CANCELADO'}"
-               th:href="@{/organizador/eventos/{eid}/atividades/{aid}/editar(eid=${evento.id}, aid=${a.id})}"
-               class="btn btn-sm btn-outline-primary me-1">Editar</a>
-            <form th:if="${evento.status.name() != 'ENCERRADO' and evento.status.name() != 'CANCELADO'}"
-                  th:action="@{/organizador/eventos/{eid}/atividades/{aid}/excluir(eid=${evento.id}, aid=${a.id})}"
-                  method="post" class="d-inline"
-                  onsubmit="return confirm('Excluir esta atividade?');">
-              <button type="submit" class="btn btn-sm btn-outline-danger">Excluir</button>
-            </form>
-            <span th:if="${evento.status.name() == 'ENCERRADO' or evento.status.name() == 'CANCELADO'}"
-                  class="text-muted small">Evento não aceita alterações</span>
-          </td>
-        </tr>
-      </tbody>
-    </table>
+    <div class="table-responsive" th:unless="${#lists.isEmpty(atividades)}">
+      <table class="table table-striped align-middle">
+        <thead>
+          <tr>
+            <th>Título</th>
+            <th>Tipo</th>
+            <th>Ministrante</th>
+            <th>Início</th>
+            <th>Fim</th>
+            <th>Carga</th>
+            <th>Vagas</th>
+            <th class="text-end">Ações</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr th:each="a : ${atividades}">
+            <td th:text="${a.titulo}">Palestra</td>
+            <td th:text="${a.tipo}">PALESTRA</td>
+            <td th:text="${a.ministrante}">Fulano</td>
+            <td th:text="${#temporals.format(a.inicio, 'dd/MM/yyyy HH:mm')}">01/12/2026 14:00</td>
+            <td th:text="${#temporals.format(a.fim, 'dd/MM/yyyy HH:mm')}">01/12/2026 15:30</td>
+            <td th:text="${a.cargaHoraria} + 'h'">2h</td>
+            <td th:text="${a.vagas}">30</td>
+            <td class="text-end">
+              <a th:href="@{/organizador/eventos/{eid}/atividades/{aid}/inscritos(eid=${evento.id}, aid=${a.id})}"
+                 class="btn btn-sm btn-outline-secondary me-1">Inscritos</a>
+              <a th:if="${evento.status.name() != 'ENCERRADO' and evento.status.name() != 'CANCELADO'}"
+                 th:href="@{/organizador/eventos/{eid}/atividades/{aid}/editar(eid=${evento.id}, aid=${a.id})}"
+                 class="btn btn-sm btn-outline-primary me-1">Editar</a>
+              <form th:if="${evento.status.name() != 'ENCERRADO' and evento.status.name() != 'CANCELADO'}"
+                    th:action="@{/organizador/eventos/{eid}/atividades/{aid}/excluir(eid=${evento.id}, aid=${a.id})}"
+                    method="post" class="d-inline"
+                    onsubmit="return confirm('Excluir esta atividade?');">
+                <button type="submit" class="btn btn-sm btn-outline-danger">Excluir</button>
+              </form>
+              <span th:if="${evento.status.name() == 'ENCERRADO' or evento.status.name() == 'CANCELADO'}"
+                    class="text-muted small">Evento não aceita alterações</span>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
   </main>
 
   <footer th:replace="~{fragments/layout :: footer}"></footer>

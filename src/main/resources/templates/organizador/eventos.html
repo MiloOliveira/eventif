@@ -23,69 +23,71 @@
       Você ainda não criou nenhum evento.
     </div>
 
-    <table th:unless="${#lists.isEmpty(eventos)}" class="table table-striped align-middle">
-      <thead>
-        <tr>
-          <th>Título</th>
-          <th>Categoria</th>
-          <th>Início</th>
-          <th>Fim</th>
-          <th>Status</th>
-          <th class="text-end">Ações</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr th:each="e : ${eventos}">
-          <td th:text="${e.titulo}">Semana de Computação</td>
-          <td th:text="${e.categoria.nome}">Workshop</td>
-          <td th:text="${#temporals.format(e.dataInicio, 'dd/MM/yyyy')}">01/12/2026</td>
-          <td th:text="${#temporals.format(e.dataFim, 'dd/MM/yyyy')}">03/12/2026</td>
-          <td>
-            <span th:if="${e.status.name() == 'RASCUNHO'}"
-                  class="badge bg-secondary">Rascunho</span>
-            <span th:if="${e.status.name() == 'PUBLICADO'}"
-                  class="badge bg-success">Publicado</span>
-            <span th:if="${e.status.name() == 'ENCERRADO'}"
-                  class="badge bg-dark">Encerrado</span>
-            <span th:if="${e.status.name() == 'CANCELADO'}"
-                  class="badge bg-danger">Cancelado</span>
-          </td>
-          <td class="text-end">
+    <div class="table-responsive" th:unless="${#lists.isEmpty(eventos)}">
+      <table class="table table-striped align-middle">
+        <thead>
+          <tr>
+            <th>Título</th>
+            <th>Categoria</th>
+            <th>Início</th>
+            <th>Fim</th>
+            <th>Status</th>
+            <th class="text-end">Ações</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr th:each="e : ${eventos}">
+            <td th:text="${e.titulo}">Semana de Computação</td>
+            <td th:text="${e.categoria.nome}">Workshop</td>
+            <td th:text="${#temporals.format(e.dataInicio, 'dd/MM/yyyy')}">01/12/2026</td>
+            <td th:text="${#temporals.format(e.dataFim, 'dd/MM/yyyy')}">03/12/2026</td>
+            <td>
+              <span th:if="${e.status.name() == 'RASCUNHO'}"
+                    class="badge bg-secondary">Rascunho</span>
+              <span th:if="${e.status.name() == 'PUBLICADO'}"
+                    class="badge bg-success">Publicado</span>
+              <span th:if="${e.status.name() == 'ENCERRADO'}"
+                    class="badge bg-dark">Encerrado</span>
+              <span th:if="${e.status.name() == 'CANCELADO'}"
+                    class="badge bg-danger">Cancelado</span>
+            </td>
+            <td class="text-end">
 
-            <a th:href="@{/organizador/eventos/{id}/atividades(id=${e.id})}"
-               class="btn btn-sm btn-outline-secondary me-1">Atividades</a>
+              <a th:href="@{/organizador/eventos/{id}/atividades(id=${e.id})}"
+                 class="btn btn-sm btn-outline-secondary me-1">Atividades</a>
 
-            <!-- Editar: só em RASCUNHO ou PUBLICADO -->
-            <a th:if="${e.status.name() != 'ENCERRADO' and e.status.name() != 'CANCELADO'}"
-               th:href="@{/organizador/eventos/{id}/editar(id=${e.id})}"
-               class="btn btn-sm btn-outline-primary me-1">Editar</a>
+              <!-- Editar: só em RASCUNHO ou PUBLICADO -->
+              <a th:if="${e.status.name() != 'ENCERRADO' and e.status.name() != 'CANCELADO'}"
+                 th:href="@{/organizador/eventos/{id}/editar(id=${e.id})}"
+                 class="btn btn-sm btn-outline-primary me-1">Editar</a>
 
-            <!-- Publicar: só em RASCUNHO -->
-            <form th:if="${e.status.name() == 'RASCUNHO'}"
-                  th:action="@{/organizador/eventos/{id}/publicar(id=${e.id})}"
-                  method="post" class="d-inline">
-              <button type="submit" class="btn btn-sm btn-success me-1">Publicar</button>
-            </form>
+              <!-- Publicar: só em RASCUNHO -->
+              <form th:if="${e.status.name() == 'RASCUNHO'}"
+                    th:action="@{/organizador/eventos/{id}/publicar(id=${e.id})}"
+                    method="post" class="d-inline">
+                <button type="submit" class="btn btn-sm btn-success me-1">Publicar</button>
+              </form>
 
-            <!-- Encerrar: só em PUBLICADO -->
-            <form th:if="${e.status.name() == 'PUBLICADO'}"
-                  th:action="@{/organizador/eventos/{id}/encerrar(id=${e.id})}"
-                  method="post" class="d-inline">
-              <button type="submit" class="btn btn-sm btn-dark">Encerrar</button>
-            </form>
+              <!-- Encerrar: só em PUBLICADO -->
+              <form th:if="${e.status.name() == 'PUBLICADO'}"
+                    th:action="@{/organizador/eventos/{id}/encerrar(id=${e.id})}"
+                    method="post" class="d-inline">
+                <button type="submit" class="btn btn-sm btn-dark">Encerrar</button>
+              </form>
 
-            <!-- Excluir: bloqueado apenas para ENCERRADO -->
-            <form th:if="${e.status.name() != 'ENCERRADO'}"
-                  th:action="@{/organizador/eventos/{id}/excluir(id=${e.id})}"
-                  method="post" class="d-inline ms-1"
-                  onsubmit="return confirm('Excluir este evento? Esta ação não pode ser desfeita.');">
-              <button type="submit" class="btn btn-sm btn-outline-danger">Excluir</button>
-            </form>
+              <!-- Excluir: bloqueado apenas para ENCERRADO -->
+              <form th:if="${e.status.name() != 'ENCERRADO'}"
+                    th:action="@{/organizador/eventos/{id}/excluir(id=${e.id})}"
+                    method="post" class="d-inline ms-1"
+                    onsubmit="return confirm('Excluir este evento? Esta ação não pode ser desfeita.');">
+                <button type="submit" class="btn btn-sm btn-outline-danger">Excluir</button>
+              </form>
 
-          </td>
-        </tr>
-      </tbody>
-    </table>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
   </main>
 
   <footer th:replace="~{fragments/layout :: footer}"></footer>

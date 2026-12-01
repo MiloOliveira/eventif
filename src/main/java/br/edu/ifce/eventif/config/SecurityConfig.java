@@ -51,7 +51,7 @@ public class SecurityConfig {
                 )
                 .logout(logout -> logout
                         .logoutUrl("/logout")
-                        .logoutSuccessUrl("/?logout")
+                        .logoutSuccessUrl("/login?logout")
                         .permitAll()
                 );
 
