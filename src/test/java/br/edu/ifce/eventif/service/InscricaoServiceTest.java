@@ -1,27 +1,26 @@
 // src/test/java/br/edu/ifce/eventif/service/InscricaoServiceTest.java
 package br.edu.ifce.eventif.service;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.times;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
-
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
+import static org.mockito.ArgumentMatchers.any;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import br.edu.ifce.eventif.domain.entity.Atividade;
@@ -29,12 +28,12 @@ import br.edu.ifce.eventif.domain.entity.Evento;
 import br.edu.ifce.eventif.domain.entity.Inscricao;
 import br.edu.ifce.eventif.domain.entity.Usuario;
 import br.edu.ifce.eventif.domain.enums.StatusEvento;
-import br.edu.ifce.eventif.service.exception.AcessoNegadoException;
-import br.edu.ifce.eventif.service.exception.BusinessException;
 import br.edu.ifce.eventif.repository.AtividadeRepository;
 import br.edu.ifce.eventif.repository.EventoRepository;
 import br.edu.ifce.eventif.repository.InscricaoRepository;
 import br.edu.ifce.eventif.repository.UsuarioRepository;
+import br.edu.ifce.eventif.service.exception.AcessoNegadoException;
+import br.edu.ifce.eventif.service.exception.BusinessException;
 
 @ExtendWith(MockitoExtension.class)
 class InscricaoServiceTest {
@@ -75,6 +74,25 @@ class InscricaoServiceTest {
         a.setInicio(inicio);
         a.setVagas(vagas);
         return a;
+    }
+
+    private Atividade atividadeComHorario(Long id, Long eventoId, String titulo,
+                                          LocalDateTime inicio, LocalDateTime fim, int vagas) {
+        Atividade a = new Atividade();
+        a.setId(id);
+        a.setTitulo(titulo);
+        a.setEvento(evento(eventoId, StatusEvento.PUBLICADO, 5L));
+        a.setInicio(inicio);
+        a.setFim(fim);
+        a.setVagas(vagas);
+        return a;
+    }
+
+    private Inscricao inscricaoEm(Atividade a) {
+        Inscricao i = new Inscricao();
+        i.setId(99L);
+        i.setAtividade(a);
+        return i;
     }
 
     // ---------- inscrever ----------
@@ -173,6 +191,89 @@ class InscricaoServiceTest {
         assertNotNull(salva.getAtividade());
         assertEquals(atividadeId, salva.getAtividade().getId());
         assertNotNull(salva.getDataHora());
+    }
+
+    // ---------- EX02: sobreposição de horários ----------
+
+    @Test
+    void inscreverComSobreposicaoDeHorarioLancaBusinessException() {
+        Long eventoId = 1L;
+        Long atividadeBId = 20L;
+        Long usuarioId = 100L;
+
+        LocalDateTime base = LocalDateTime.of(2026, 12, 1, 0, 0);
+
+        Atividade a = atividadeComHorario(10L, eventoId, "Palestra A",
+                base.plusHours(14), base.plusHours(16), 10);
+        Atividade b = atividadeComHorario(atividadeBId, eventoId, "Palestra B",
+                base.plusHours(15), base.plusHours(17), 10);
+
+        Inscricao inscricaoEmA = inscricaoEm(a);
+
+        when(atividadeRepository.findById(atividadeBId)).thenReturn(Optional.of(b));
+        when(inscricaoRepository.existsByUsuarioIdAndAtividadeId(usuarioId, atividadeBId))
+                .thenReturn(false);
+        when(inscricaoRepository.findByUsuarioId(usuarioId))
+                .thenReturn(List.of(inscricaoEmA));
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> service.inscrever(eventoId, atividadeBId, usuarioId));
+        assertTrue(ex.getMessage().contains("Palestra A"));
+        verify(inscricaoRepository, never()).save(any(Inscricao.class));
+    }
+
+    @Test
+    void inscreverBackToBackPermitido() {
+        Long eventoId = 1L;
+        Long atividadeBId = 20L;
+        Long usuarioId = 100L;
+
+        LocalDateTime base = LocalDateTime.of(2026, 12, 1, 0, 0);
+
+        Atividade a = atividadeComHorario(10L, eventoId, "Palestra A",
+                base.plusHours(14), base.plusHours(16), 10);
+        Atividade b = atividadeComHorario(atividadeBId, eventoId, "Palestra B",
+                base.plusHours(16), base.plusHours(18), 10);
+
+        Inscricao inscricaoEmA = inscricaoEm(a);
+
+        when(atividadeRepository.findById(atividadeBId)).thenReturn(Optional.of(b));
+        when(inscricaoRepository.existsByUsuarioIdAndAtividadeId(usuarioId, atividadeBId))
+                .thenReturn(false);
+        when(inscricaoRepository.findByUsuarioId(usuarioId))
+                .thenReturn(List.of(inscricaoEmA));
+        when(inscricaoRepository.countByAtividadeId(atividadeBId)).thenReturn(0L);
+
+        service.inscrever(eventoId, atividadeBId, usuarioId);
+
+        verify(inscricaoRepository, times(1)).save(any(Inscricao.class));
+    }
+
+    @Test
+    void inscreverSemSobreposicaoPermitido() {
+        Long eventoId = 1L;
+        Long atividadeBId = 20L;
+        Long usuarioId = 100L;
+
+        LocalDateTime base = LocalDateTime.of(2026, 12, 1, 0, 0);
+
+        Atividade a = atividadeComHorario(10L, eventoId, "Palestra A",
+                base.plusHours(14), base.plusHours(16), 10);
+        Atividade b = atividadeComHorario(atividadeBId, eventoId, "Palestra B",
+                base.plusHours(18), base.plusHours(20), 10);
+
+        Inscricao inscricaoEmA = inscricaoEm(a);
+
+        when(atividadeRepository.findById(atividadeBId)).thenReturn(Optional.of(b));
+        when(inscricaoRepository.existsByUsuarioIdAndAtividadeId(usuarioId, atividadeBId))
+                .thenReturn(false);
+        when(inscricaoRepository.findByUsuarioId(usuarioId))
+                .thenReturn(List.of(inscricaoEmA));
+        when(inscricaoRepository.countByAtividadeId(atividadeBId)).thenReturn(0L);
+
+        service.inscrever(eventoId, atividadeBId, usuarioId);
+
+        verify(inscricaoRepository, times(1)).save(any(Inscricao.class));
     }
 
     // ---------- cancelar ----------

@@ -110,6 +110,11 @@ public class InscricaoService {
             throw new BusinessException("Você já está inscrito nesta atividade");
         }
 
+        Usuario usuario = new Usuario();
+        usuario.setId(usuarioId);
+
+        validarSobreposicaoHoraria(usuario, atividade);
+
         long ocupadas = inscricaoRepository.countByAtividadeId(atividadeId);
         if (ocupadas >= atividade.getVagas()) {
             throw new BusinessException("Vagas esgotadas para esta atividade");
@@ -119,8 +124,6 @@ public class InscricaoService {
         inscricao.setDataHora(LocalDateTime.now());
         inscricao.setPresente(false);
 
-        Usuario usuario = new Usuario();
-        usuario.setId(usuarioId);
         inscricao.setUsuario(usuario);
 
         inscricao.setAtividade(atividade);
@@ -209,5 +212,21 @@ public class InscricaoService {
             dtos.add(new InscricaoPorEventoDTO(evento, inscricoes, cargaTotal, podeEmitirCertificado));
         }
         return dtos;
+    }
+
+    private void validarSobreposicaoHoraria(Usuario usuario, Atividade novaAtividade) {
+        List<Inscricao> inscricoesExistentes =
+                inscricaoRepository.findByUsuarioId(usuario.getId());
+        for (Inscricao existente : inscricoesExistentes) {
+            Atividade a = existente.getAtividade();
+            // Sobreposição real (intervalos abertos): back-to-back
+            // (14h-16h + 16h-18h) NÃO colide, por isso < e > estritos
+            if (a.getInicio().isBefore(novaAtividade.getFim())
+                    && a.getFim().isAfter(novaAtividade.getInicio())) {
+                throw new BusinessException(
+                        "Você já tem inscrição em atividade com horário sobreposto: "
+                                + a.getTitulo());
+            }
+        }
     }
 }
