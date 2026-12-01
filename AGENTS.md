@@ -59,6 +59,7 @@ br.edu.ifce.eventif
 
 | Arquivo | Conteúdo |
 |---|---|
+| `README.md` | Instruções de execução + usuários de teste + link do vídeo (entregável) |
 | `docs/ESPECIFICACAO.md` | Requisitos destilados do trabalho (fonte de verdade) |
 | `docs/PROGRESSO.md` | Estado atual, checklist de fases, commits-chave |
 | `docs/DOMINIO.md` | Referência das entidades |
@@ -84,14 +85,15 @@ br.edu.ifce.eventif
 
 Fases 0–10 são obrigatórias. Fase 11 é opcional e só conta se o obrigatório estiver verde.
 
-## Ritual ao abrir chat novo
+## Projeto entregue
 
-1. Ler este `AGENTS.md` **inteiro**
-2. Ler `docs/PROGRESSO.md`
-3. Confirmar em uma frase a fase atual e o último commit antes de qualquer código
-4. Só então receber `docs/PROMPTS/prompt-NN.md`
+A tag `v1.0` marca a entrega final em 03/12/2026. A partir dela,
+este AGENTS.md serve como referência histórica e para eventual
+manutenção (Fase 11, correção pós-entrega).
+
+Para retomar trabalho:
+1. Ler `PROGRESSO.md` para o estado atual
+2. Ler `RESUMO.md` para a rationale das decisões
+3. Se for feature nova, tratar como Fase 11+ (não regride obrigatórias)
 
 Se qualquer instrução colidir com este arquivo, **este arquivo vence**. Se colidir com o markdown com as regras do professor, o **do professor vence** — e o conflito deve ser apontado antes de codar.
-
-//Admin: admin@eventif.local
-//senha: admin123

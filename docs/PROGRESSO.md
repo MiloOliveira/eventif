@@ -2,14 +2,14 @@
 # PROGRESSO.md — EventIF
 
 Estado do projeto, fase a fase. **Atualizar ao final de cada fase concluída.**
-Última atualização: ⟨data atual — Fase 8 concluída⟩
+Última atualização: ⟨data atual — Fase 10 concluída⟩
 
 ## Resumo
 
-- **Fase atual:** 9 (Refinamento de UI)
-- **Último commit:** `Fase 8: minhas inscrições + certificado`
+- **Fase atual:** 11 (opcional, extras)
+- **Último commit:** `Fase 10: seed final + README + Docker`
 - **Prazo de entrega:** 03/12/2026
-- **Tag de entrega:** ⟨a criar ao final⟩
+- **Tag de entrega:** `v1.0`
 
 ## Checklist
 
@@ -26,8 +26,10 @@ Convenção: ✅ concluída · 🔄 em andamento · ⏳ pendente
 - [x] Fase 6 — Atividades + registro de presença
 - [x] Fase 7 — Inscrições do participante + presença (RF08) + testes EX04
 - [x] Fase 8 — Minhas inscrições + Certificado
-- [🔄] Fase 9 — Refinamento de UI (`sec:authorize`, validação por campo, flash)
-- [ ] Fase 10 — Seed de exemplo + README + Dockerfile + docker-compose
+- [x] Fase 9 — Refinamento de UI (`sec:authorize`, validação por campo, flash)
+- [x] Fase 10 — Seed de exemplo + README + Dockerfile + docker-compose
+
+**Todas as obrigatórias concluídas. Fase 11 (extras EX01/EX02) é opcional.**
 
 ### Opcionais (fase 11)
 
@@ -437,26 +439,70 @@ era esperado.
 
 ---
 
-### Fases 9–10 ⏳
+### Fase 10 — Seed final + README + Docker ✅
 
-Não iniciadas. Prompts serão arquivados em `docs/PROMPTS/prompt-NN.md` conforme execução.
+**Entregue:**
+- `Dockerfile` multi-stage (maven:3.9-eclipse-temurin-21 → eclipse-temurin:21-jre),
+  usuário não-root, cache de dependências via `go-offline`
+- `docker-compose.yml` (app + db, healthcheck no db,
+  depends_on.condition service_healthy, volume nomeado `postgres_data`)
+- `application-prod.yml`: `${DB_HOST:...}` com defaults,
+  `spring.docker.compose.enabled=false`, `thymeleaf.cache=true`,
+  `ddl-auto: update`
+- `application-dev.yml`: `spring.docker.compose.file=compose.yaml`
+  explícito (elimina ambiguidade com docker-compose.yml)
+- `.dockerignore` (target, .git, docs, compose, env)
+- `DataInitializer` estendido: 1 evento PUBLICADO (futuras) + 1
+  ENCERRADO (passadas) com inscrição do participante com `presente=true`
+  → certificado testável em 30s via `/minhas-inscricoes`
+- `README.md` (~180 linhas) com os 8 itens da Seção 10.3: nome +
+  integrantes, link do vídeo, pré-requisitos, passo a passo (Docker
+  e manual), variáveis, usuários de teste, estrutura de pacotes, extras
+- Tag `v1.0` no Git
 
-- Fase 9 — UI (`sec:authorize`, validação por campo, flash) 🔄 (em andamento)
-- Fase 10 — Seed + README + Docker (RT04, RT05)
+**Validação executada:**
+- `mvn test` → todas as classes verdes
+- `docker compose up --build` → app + db sobem; `Started
+  EventifApplication`; home em 200
+- Seed estendido validado: participante abre `/minhas-inscricoes` e
+  certificado do evento ENCERRADO em 1 clique; home mostra só o
+  PUBLICADO; inscrição no PUBLICADO funciona
+- **Teste de pasta limpa**: `git clone` em `/tmp/eventif-teste` →
+  `docker compose up --build` seguindo só o README → app responde
+  em 8080; 3 usuários de teste logam
+- Tag `v1.0` criada e enviada (`git push origin v1.0`)
+- Commit `Fase 10: seed final + README + Docker`
+
+**Desvios do plano:** nenhum.
+
+**Decisões reveladas durante a execução:**
+- `eclipse-temurin:21-jre` (Debian-based) em vez de Alpine —
+  compatibilidade > economia de 100 MB
+- Seed com 1 evento ENCERRADO resolve a demo do certificado em 30s
+  (sem precisar encerrar manualmente)
+- `spring.docker.compose.file=compose.yaml` fixado em dev elimina
+  conflito com o `docker-compose.yml` de prod
+- README em português (consistente com o resto do projeto)
+- Placeholders `⟨Nome do(s) integrante(s)⟩` e `⟨link do vídeo⟩`
+  preenchidos manualmente após o prompt
+
+---
 
 ### Fase 11 — Extras ⏳
 
-Só depois que todas as obrigatórias estiverem verdes.
+Opcional. Só faz sentido rodar se sobrar tempo até 03/12.
 - EX01 — lista de espera com promoção no cancelamento
 - EX02 — bloqueio de sobreposição de horários na inscrição
 - (EX04 já adiantado na Fase 7)
 
 ## Próximos passos imediatos
 
-1. Executar `docs/PROMPTS/prompt-09.md` (Fase 9)
-2. Validar critérios de aceite da Fase 9
-3. Atualizar `PROGRESSO.md` (Fase 9 → ✅, Fase 10 → 🔄)
-4. Arquivar `docs/PROMPTS/prompt-09.md`
+1. (Opcional) Executar Fase 11 (EX01/EX02) se houver tempo
+2. Gravar vídeo de apresentação (máx 10min, roteiro na Seção 10.2
+   do PDF)
+3. Preencher placeholders do README (integrantes + link do vídeo)
+4. Enviar link do repositório no ambiente da disciplina
+5. Preparar arguição individual (projeto rodando na própria máquina)
 
 ## Ambiente local
 
@@ -478,6 +524,7 @@ Só depois que todas as obrigatórias estiverem verdes.
   (RS01–RS07 implementados; RS05 estendido a atividades e presenças; RS06 estendido ao certificado na Fase 8)
 - **Mapa de regras de negócio:** `docs/REGRAS_NEGOCIO.md`
   (RN01, RN02 completa, RN03–RN07, RL01–RL06)
+- **README de entrega:** `README.md` (raiz)
 - **Entrega:** tag final no Git + link no ambiente da disciplina — prazo **03/12/2026**
 
 ## Histórico de atualizações
@@ -493,3 +540,4 @@ Só depois que todas as obrigatórias estiverem verdes.
 | ⟨data atual⟩ | Fase 6 concluída; RN02 completa; RF08 adiado para Fase 7 |
 | ⟨data atual⟩ | Fase 7 concluída; RN03–RN06 e RS06 implementados; EX04 fechado; Fase 8 iniciada |
 | ⟨data atual⟩ | Fase 8 concluída; RN07 e certificado por evento implementados; 10 telas mínimas entregues; Fase 9 iniciada |
+| ⟨data atual⟩ | Fase 10 concluída; Docker + README + tag v1.0; projeto entregável |
