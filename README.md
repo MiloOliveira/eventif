@@ -6,8 +6,6 @@ Gomes Furtado Júnior).
 
 **Integrante:** Valdemir Cavalcante de Oliveira Junior
 
-**Vídeo de apresentação:** ⟨link do vídeo no YouTube (não listado) ou Google Drive⟩
-
 ---
 
 ## Pré-requisitos
@@ -93,6 +91,11 @@ ser usado para testar inscrição/cancelamento.
 O organizador já vem com 2 eventos seed: 1 PUBLICADO (datas futuras) e
 1 ENCERRADO (datas passadas).
 
+**Para testar a lista de espera:** encha as vagas de uma atividade com o
+participante e uma segunda conta; a próxima tentativa entra na lista;
+cancele a inscrição de alguém e o primeiro da lista é promovido
+automaticamente.
+
 ---
 
 ## Estrutura do projeto
@@ -103,10 +106,10 @@ br.edu.ifce.eventif
 ├── config SecurityConfig, DataInitializer
 ├── controller Controllers MVC (SSR com Thymeleaf)
 ├── domain
-│ ├── entity Usuario, Perfil, Categoria, Evento, Atividade, Inscricao
+│ ├── entity Usuario, Perfil, Categoria, Evento, Atividade, Inscricao, ListaEspera
 │ └── enums StatusEvento, TipoAtividade, RoleNome
-├── dto Formulários com Bean Validation + DTOs de view
-├── repository Interfaces Spring Data (derivações + @EntityGraph)
+├── dto Formulários com Bean Validation + DTOs de view (inclui ListaEsperaDTO)
+├── repository Interfaces Spring Data (derivações + @EntityGraph; inclui ListaEsperaRepository)
 ├── security UsuarioUserDetails, UsuarioDetailsService
 └── service Regras de negócio (RN01–RN07)
 └── exception BusinessException, AcessoNegadoException
@@ -144,11 +147,16 @@ br.edu.ifce.eventif
 
 ## Extras
 
-- ✅ **EX04 — Testes JUnit de 3 regras de negócio** (RN03, RN04, RN05
-  em `InscricaoServiceTest`; também cobertos RN01, RN02, RN06, RN07 nas
-  respectivas classes de teste)
-- ⏳ **EX01 — Lista de espera com promoção** (não implementado)
-- ⏳ **EX02 — Bloqueio de sobreposição de horários** (não implementado)
+- ✅ **EX01 — Lista de espera com promoção automática no cancelamento**
+  (`ListaEspera`, `ListaEsperaRepository`, `ListaEsperaDTO`,
+  `InscricaoService.inscrever`/`cancelar` → `promoverDaListaDeEspera`)
+- ✅ **EX02 — Bloqueio de inscrição em atividades com horário sobreposto**
+  (`InscricaoService.validarSobreposicaoHoraria`, chamada antes de
+  RN05/lista de espera em `inscrever`)
+- ✅ **EX04 — Testes JUnit de ≥ 3 regras de negócio** (RN03, RN04, RN05
+  em `InscricaoServiceTest`; EX01 e EX02 cobertos na mesma classe;
+  também cobertos RN01, RN02, RN06, RN07 nas respectivas classes de
+  teste)
 - ⏳ **EX03 — Certificado em PDF** (não implementado; versão atual é
   HTML imprimível via CSS `@media print`)
 
@@ -165,8 +173,7 @@ Cobre 11 classes de teste:
 - `EventoServiceTest` (Fases 5 e 5.5)
 - `AtividadeServiceTest` (Fase 6)
 - `InscricaoServiceTest` (Fase 7 — cobre RN03, RN04, RN05, RN06, RS06
-  + EX04)
-- `CertificadoServiceTest` (Fase 8 — RN07)
+  + EX01 (lista de espera/promoção), EX02 (sobreposição), EX04)
 
 
 ## Notas de implementação

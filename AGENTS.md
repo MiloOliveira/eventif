@@ -45,13 +45,13 @@ Sistema web de gestão de eventos acadêmicos (semanas, congressos, jornadas) do
 br.edu.ifce.eventif
 ├── config SecurityConfig, DataInitializer, WebConfig
 ├── domain
-│ ├── entity Usuario, Perfil, Categoria, Evento, Atividade, Inscricao
+│ ├── entity Usuario, Perfil, Categoria, Evento, Atividade, Inscricao, ListaEspera
 │ └── enums StatusEvento, TipoAtividade, RoleNome
-├── repository interfaces JpaRepository
+├── repository interfaces JpaRepository (inclui ListaEsperaRepository)
 ├── service regras de negócio (coração do projeto)
 │ └── exception BusinessException, AcessoNegadoException
 ├── controller só orquestração + BindingResult
-├── dto formulários com Bean Validation
+├── dto formulários com Bean Validation (inclui ListaEsperaDTO)
 └── security UserDetailsService custom
 
 
@@ -64,7 +64,7 @@ br.edu.ifce.eventif
 | `docs/PROGRESSO.md` | Estado atual, checklist de fases, commits-chave |
 | `docs/DOMINIO.md` | Referência das entidades |
 | `docs/SEGURANCA.md` | Mapa RS01–RS07 → onde estão implementados |
-| `docs/REGRAS_NEGOCIO.md` | Mapa RN01–RN07 → classe/método |
+| `docs/REGRAS_NEGOCIO.md` | Mapa RN01–RN07 + RL01–RL07 (RL07: promoção respeita EX02/duplicata) → classe/método |
 | `docs/PROMPTS/prompt-NN.md` | Prompt de cada fase, arquivado |
 
 ## Armadilhas conhecidas (não cair de novo)
@@ -78,12 +78,15 @@ br.edu.ifce.eventif
 - **Admin não organiza eventos** (matriz de acesso do PDF). Rotas `/organizador/**` são `hasRole('ORGANIZADOR')` — admin também é barrado.
 - RS05 (dono do evento) e RS06 (dono da inscrição): a checagem de dono vive **no service** e mapeia para **403**, não no controller
 - Trocar `id` na URL de um recurso alheio deve resultar em **403** (não 404, não 500)
+- **`ListaEspera` é entidade própria, não `status` de `Inscricao`.** Modelar como `status` quebraria `countByAtividadeId` (RN05) e todas as queries que assumem "estar em `Inscricao` = estar inscrito".
+- **Promoção da lista de espera respeita EX02 e não duplica inscrição** (`InscricaoService.promoverDaListaDeEspera` faz `continue` em candidato que colide por horário ou já tem inscrição). Ignorar essas checagens corrompe o dado do participante.
+- **`inscrever` retorna `boolean` desde a Fase 11** (`true` = inscrito; `false` = entrou em lista de espera). Controllers e testes devem tratar os dois caminhos; um `void` disfarçado perde o estado de "entrou na fila".
 
 ## Fluxo de fases
 
-0 (esqueleto) → 1 (domínio + repos) → 2 (segurança) → 3 (cadastro/login) → 4 (admin: categorias + usuários) → 5 (eventos do organizador) → 6 (atividades + presença) → 7 (inscrições + testes EX04) → 8 (minhas inscrições + certificado) → 9 (refinamento UI) → 10 (seed + README + Docker) → 11 (extras EX01/EX02).
+0 (esqueleto) → 1 (domínio + repos) → 2 (segurança) → 3 (cadastro/login) → 4 (admin: categorias + usuários) → 5 (eventos do organizador) → 6 (atividades + presença) → 7 (inscrições + testes EX04) → 8 (minhas inscrições + certificado) → 9 (refinamento UI) → 10 (seed + README + Docker) → 11 (extras — EX01, EX02, EX04; EX03 opcional, não implementado).
 
-Fases 0–10 são obrigatórias. Fase 11 é opcional e só conta se o obrigatório estiver verde.
+Fases 0–10 são obrigatórias. Fase 11 é opcional e só conta se o obrigatório estiver verde. Fase 11 foi concluída com EX01, EX02 e EX04; EX03 (certificado em PDF) ficou de fora por escopo.
 
 ## Projeto entregue
 

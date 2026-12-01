@@ -1,5 +1,10 @@
 package br.edu.ifce.eventif.domain.entity;
 
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+
 import br.edu.ifce.eventif.domain.enums.TipoAtividade;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
@@ -14,11 +19,6 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
-
-import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Objects;
 
 @Entity
 @Table(name = "atividade")
@@ -56,6 +56,10 @@ public class Atividade {
 
     @OneToMany(mappedBy = "atividade", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
     private List<Inscricao> inscricoes = new ArrayList<>();
+
+    @OneToMany(mappedBy = "atividade", cascade = CascadeType.ALL,
+               orphanRemoval = true, fetch = FetchType.LAZY)
+    private List<ListaEspera> listaEspera = new ArrayList<>();
 
     public Atividade() {
     
@@ -139,6 +143,14 @@ public class Atividade {
 
     public void setInscricoes(List<Inscricao> inscricoes) {
         this.inscricoes = inscricoes;
+    }
+
+    public List<ListaEspera> getListaEspera() {
+        return listaEspera;
+    }
+
+    public void setListaEspera(List<ListaEspera> listaEspera) {
+        this.listaEspera = listaEspera;
     }
 
     @Override

@@ -19,6 +19,8 @@ public class AtividadeDetalheDTO {
     private boolean jaInscrito;
     private Long inscricaoId;
     private boolean podeCancelar;
+    private boolean emListaEspera;
+    private Integer posicaoListaEspera;
 
     public Long getId() {
         return id;
@@ -114,5 +116,21 @@ public class AtividadeDetalheDTO {
 
     public void setPodeCancelar(boolean podeCancelar) {
         this.podeCancelar = podeCancelar;
+    }
+
+    public boolean isEmListaEspera() {
+        return emListaEspera;
+    }
+
+    public void setEmListaEspera(boolean emListaEspera) {
+        this.emListaEspera = emListaEspera;
+    }
+
+    public Integer getPosicaoListaEspera() {
+        return posicaoListaEspera;
+    }
+
+    public void setPosicaoListaEspera(Integer posicaoListaEspera) {
+        this.posicaoListaEspera = posicaoListaEspera;
     }
 }

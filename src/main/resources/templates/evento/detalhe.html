@@ -63,38 +63,67 @@
                     </p>
 
                     <div class="mt-auto">
-                        <span sec:authorize="hasRole('PARTICIPANTE')"
-                              th:if="${!a.jaInscrito and a.vagasRestantes > 0 and evento.status.name() == 'PUBLICADO'}">
-                            <form method="post"
-                                  th:action="@{/eventos/{eid}/atividades/{aid}/inscricoes(eid=${evento.id}, aid=${a.id})}">
-                                <button type="submit" class="btn btn-primary">Inscrever-se</button>
-                            </form>
-                        </span>
+                        <!-- ===== Evento NÃO encerrado/cancelado ===== -->
+                        <div th:if="${evento.status.name() != 'ENCERRADO' and evento.status.name() != 'CANCELADO'}">
 
-                        <span sec:authorize="hasRole('PARTICIPANTE')"
-                              th:if="${a.jaInscrito and a.podeCancelar}">
-                            <form method="post"
+                            <!-- (a) Cancelar inscrição -->
+                            <form sec:authorize="isAuthenticated()"
+                                  th:if="${a.jaInscrito and a.podeCancelar}"
+                                  method="post"
                                   th:action="@{/inscricoes/{id}/cancelar(id=${a.inscricaoId})}">
                                 <button type="submit" class="btn btn-outline-danger">Cancelar inscrição</button>
                             </form>
-                        </span>
 
-                        <span sec:authorize="hasRole('PARTICIPANTE')"
-                              th:if="${a.jaInscrito and !a.podeCancelar}"
-                              class="text-muted small">
-                            Cancelamento indisponível (atividade já iniciada)
-                        </span>
+                            <!-- (b) Inscrito (sem cancelar) -->
+                            <span sec:authorize="isAuthenticated()"
+                                  th:if="${a.jaInscrito and !a.podeCancelar}"
+                                  class="text-muted small">
+                                Cancelamento indisponível (atividade já iniciada)
+                            </span>
 
-                        <span sec:authorize="hasRole('PARTICIPANTE')"
-                              th:if="${!a.jaInscrito and a.vagasRestantes == 0}"
-                              class="badge bg-danger">
-                            Vagas esgotadas
-                        </span>
+                            <!-- (c) Em lista de espera -->
+                            <span sec:authorize="isAuthenticated()"
+                                  th:if="${a.emListaEspera and !a.jaInscrito}"
+                                  class="badge bg-warning text-dark"
+                                  th:text="'Lista de espera — posição ' + ${a.posicaoListaEspera}"></span>
 
-                        <span sec:authorize="isAnonymous()"
-                              th:if="${evento.status.name() == 'PUBLICADO'}">
-                            <a th:href="@{/login}" class="btn btn-outline-primary">Faça login para se inscrever</a>
-                        </span>
+                            <!-- (d) Inscrever-se (vagas disponíveis) -->
+                            <span sec:authorize="hasRole('PARTICIPANTE')"
+                                  th:if="${!a.jaInscrito and !a.emListaEspera and a.vagasRestantes > 0}">
+                                <form method="post"
+                                      th:action="@{/eventos/{eid}/atividades/{aid}/inscricoes(eid=${evento.id}, aid=${a.id})}">
+                                    <button type="submit" class="btn btn-primary">Inscrever-se</button>
+                                </form>
+                            </span>
+
+                            <!-- (e) Entrar na lista de espera (vagas esgotadas) -->
+                            <span sec:authorize="hasRole('PARTICIPANTE')"
+                                  th:if="${!a.jaInscrito and !a.emListaEspera and a.vagasRestantes == 0}">
+                                <form method="post"
+                                      th:action="@{/eventos/{eid}/atividades/{aid}/inscricoes(eid=${evento.id}, aid=${a.id})}">
+                                    <button type="submit" class="btn btn-warning">Entrar na lista de espera</button>
+                                </form>
+                            </span>
+
+                            <!-- Vagas esgotadas (anônimo) -->
+                            <span sec:authorize="isAnonymous()"
+                                  th:if="${!a.jaInscrito and a.vagasRestantes == 0}"
+                                  class="badge bg-danger">
+                                Vagas esgotadas
+                            </span>
+
+                            <!-- Faça login (anônimo, vagas disponíveis) -->
+                            <span sec:authorize="isAnonymous()"
+                                  th:if="${!a.jaInscrito and a.vagasRestantes > 0}">
+                                <a th:href="@{/login}" class="btn btn-outline-primary">Faça login para se inscrever</a>
+                            </span>
+                        </div>
+
+                        <!-- ===== Evento ENCERRADO/CANCELADO ===== -->
+                        <div sec:authorize="isAuthenticated()"
+                             th:if="${evento.status.name() == 'ENCERRADO' or evento.status.name() == 'CANCELADO'}">
+                            <span th:if="${a.jaInscrito}" class="badge bg-secondary">Evento encerrado</span>
+                        </div>
                     </div>
                 </div>
             </div>

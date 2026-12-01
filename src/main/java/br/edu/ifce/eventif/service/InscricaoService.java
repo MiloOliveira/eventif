@@ -7,6 +7,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
@@ -17,13 +18,16 @@ import org.springframework.web.server.ResponseStatusException;
 import br.edu.ifce.eventif.domain.entity.Atividade;
 import br.edu.ifce.eventif.domain.entity.Evento;
 import br.edu.ifce.eventif.domain.entity.Inscricao;
+import br.edu.ifce.eventif.domain.entity.ListaEspera;
 import br.edu.ifce.eventif.domain.entity.Usuario;
 import br.edu.ifce.eventif.domain.enums.StatusEvento;
 import br.edu.ifce.eventif.dto.AtividadeDetalheDTO;
 import br.edu.ifce.eventif.dto.InscricaoPorEventoDTO;
+import br.edu.ifce.eventif.dto.ListaEsperaDTO;
 import br.edu.ifce.eventif.repository.AtividadeRepository;
 import br.edu.ifce.eventif.repository.EventoRepository;
 import br.edu.ifce.eventif.repository.InscricaoRepository;
+import br.edu.ifce.eventif.repository.ListaEsperaRepository;
 import br.edu.ifce.eventif.repository.UsuarioRepository;
 import br.edu.ifce.eventif.service.exception.AcessoNegadoException;
 import br.edu.ifce.eventif.service.exception.BusinessException;
@@ -35,15 +39,18 @@ public class InscricaoService {
     private final AtividadeRepository atividadeRepository;
     private final EventoRepository eventoRepository;
     private final UsuarioRepository usuarioRepository;
+    private final ListaEsperaRepository listaEsperaRepository;
 
     public InscricaoService(InscricaoRepository inscricaoRepository,
                             AtividadeRepository atividadeRepository,
                             EventoRepository eventoRepository,
-                            UsuarioRepository usuarioRepository) {
+                            UsuarioRepository usuarioRepository,
+                            ListaEsperaRepository listaEsperaRepository) {
         this.inscricaoRepository = inscricaoRepository;
         this.atividadeRepository = atividadeRepository;
         this.eventoRepository = eventoRepository;
         this.usuarioRepository = usuarioRepository;
+        this.listaEsperaRepository = listaEsperaRepository;
     }
 
     @Transactional(readOnly = true)
@@ -88,13 +95,30 @@ public class InscricaoService {
                 dto.setPodeCancelar(false);
             }
 
+            if (usuarioLogadoIdOuNull != null) {
+                Optional<ListaEspera> minha = listaEsperaRepository
+                        .findByUsuarioIdAndAtividadeId(usuarioLogadoIdOuNull, atividade.getId());
+                if (minha.isPresent()) {
+                    dto.setEmListaEspera(true);
+                    List<ListaEspera> fila = listaEsperaRepository
+                            .findByAtividadeIdOrderByDataHoraAsc(atividade.getId());
+                    dto.setPosicaoListaEspera(fila.indexOf(minha.get()) + 1);
+                } else {
+                    dto.setEmListaEspera(false);
+                    dto.setPosicaoListaEspera(null);
+                }
+            } else {
+                dto.setEmListaEspera(false);
+                dto.setPosicaoListaEspera(null);
+            }
+
             detalhes.add(dto);
         }
         return detalhes;
     }
 
     @Transactional
-    public void inscrever(Long eventoId, Long atividadeId, Long usuarioId) {
+    public boolean inscrever(Long eventoId, Long atividadeId, Long usuarioId) {
         Atividade atividade = atividadeRepository.findById(atividadeId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
 
@@ -115,9 +139,17 @@ public class InscricaoService {
 
         validarSobreposicaoHoraria(usuario, atividade);
 
-        long ocupadas = inscricaoRepository.countByAtividadeId(atividadeId);
-        if (ocupadas >= atividade.getVagas()) {
-            throw new BusinessException("Vagas esgotadas para esta atividade");
+        long inscritos = inscricaoRepository.countByAtividadeId(atividadeId);
+        if (inscritos >= atividade.getVagas()) {
+            if (listaEsperaRepository.existsByUsuarioIdAndAtividadeId(
+                    usuario.getId(), atividade.getId())) {
+                throw new BusinessException(
+                        "Você já está na lista de espera desta atividade");
+            }
+            ListaEspera le = new ListaEspera(
+                    usuario, atividade, LocalDateTime.now());
+            listaEsperaRepository.save(le);
+            return false;
         }
 
         Inscricao inscricao = new Inscricao();
@@ -133,6 +165,7 @@ public class InscricaoService {
         } catch (DataIntegrityViolationException ex) {
             throw new BusinessException("Você já está inscrito nesta atividade");
         }
+        return true;
     }
 
     @Transactional
@@ -148,7 +181,11 @@ public class InscricaoService {
             throw new BusinessException("Não é possível cancelar após o início da atividade");
         }
 
+        Atividade atividade = inscricao.getAtividade();
+
         inscricaoRepository.delete(inscricao);
+
+        promoverDaListaDeEspera(atividade);
     }
 
     @Transactional(readOnly = true)
@@ -214,19 +251,78 @@ public class InscricaoService {
         return dtos;
     }
 
-    private void validarSobreposicaoHoraria(Usuario usuario, Atividade novaAtividade) {
+    @Transactional(readOnly = true)
+    public List<ListaEsperaDTO> minhasListasEspera(Long usuarioId) {
+        List<ListaEsperaDTO> resultado = new ArrayList<>();
+        for (ListaEspera le : listaEsperaRepository
+                .findByUsuarioIdOrderByDataHoraDesc(usuarioId)) {
+            List<ListaEspera> fila = listaEsperaRepository
+                    .findByAtividadeIdOrderByDataHoraAsc(le.getAtividade().getId());
+            int posicao = fila.indexOf(le) + 1;
+            ListaEsperaDTO dto = new ListaEsperaDTO();
+            dto.setAtividadeId(le.getAtividade().getId());
+            dto.setAtividadeTitulo(le.getAtividade().getTitulo());
+            dto.setEventoId(le.getAtividade().getEvento().getId());
+            dto.setEventoTitulo(le.getAtividade().getEvento().getTitulo());
+            dto.setDataEntrada(le.getDataHora());
+            dto.setPosicao(posicao);
+            resultado.add(dto);
+        }
+        return resultado;
+    }
+
+    private Optional<Atividade> temSobreposicao(Usuario usuario, Atividade atividade) {
         List<Inscricao> inscricoesExistentes =
                 inscricaoRepository.findByUsuarioId(usuario.getId());
         for (Inscricao existente : inscricoesExistentes) {
             Atividade a = existente.getAtividade();
-            // Sobreposição real (intervalos abertos): back-to-back
-            // (14h-16h + 16h-18h) NÃO colide, por isso < e > estritos
-            if (a.getInicio().isBefore(novaAtividade.getFim())
-                    && a.getFim().isAfter(novaAtividade.getInicio())) {
-                throw new BusinessException(
-                        "Você já tem inscrição em atividade com horário sobreposto: "
-                                + a.getTitulo());
+            if (a.getInicio().isBefore(atividade.getFim())
+                    && a.getFim().isAfter(atividade.getInicio())) {
+                return Optional.of(a);
             }
+        }
+        return Optional.empty();
+    }
+
+    private void validarSobreposicaoHoraria(Usuario usuario, Atividade novaAtividade) {
+        Optional<Atividade> conflitante = temSobreposicao(usuario, novaAtividade);
+        if (conflitante.isPresent()) {
+            throw new BusinessException(
+                    "Você já tem inscrição em atividade com horário sobreposto: "
+                            + conflitante.get().getTitulo());
+        }
+    }
+
+    private void promoverDaListaDeEspera(Atividade atividade) {
+        Evento evento = atividade.getEvento();
+        if (evento.getStatus() == StatusEvento.ENCERRADO
+                || evento.getStatus() == StatusEvento.CANCELADO) {
+            return;
+        }
+        long inscritos = inscricaoRepository.countByAtividadeId(atividade.getId());
+        if (inscritos >= atividade.getVagas()) {
+            return;
+        }
+        List<ListaEspera> fila =
+                listaEsperaRepository.findByAtividadeIdOrderByDataHoraAsc(atividade.getId());
+        for (ListaEspera le : fila) {
+            Usuario u = le.getUsuario();
+            if (inscricaoRepository.existsByUsuarioIdAndAtividadeId(
+                    u.getId(), atividade.getId())) {
+                listaEsperaRepository.delete(le);
+                continue;
+            }
+            if (temSobreposicao(u, atividade).isPresent()) {
+                continue;
+            }
+            Inscricao nova = new Inscricao();
+            nova.setUsuario(u);
+            nova.setAtividade(atividade);
+            nova.setDataHora(LocalDateTime.now());
+            nova.setPresente(false);
+            inscricaoRepository.save(nova);
+            listaEsperaRepository.delete(le);
+            return;
         }
     }
 }

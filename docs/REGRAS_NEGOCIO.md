@@ -3,7 +3,7 @@
 
 Mapa de RN01 a RN07. Toda regra de negócio vive na camada service (RT01). Em conflito com o código, o código vence.
 
-RN01 implementada (Fase 3). RN02 completa (Fase 5 evento + Fase 6 atividade). RN03–RN06 completas (Fase 7). RN07 completa (Fase 8). Regras locais implementadas até RL06 (Fase 5.5).
+RN01 implementada (Fase 3). RN02 completa (Fase 5 evento + Fase 6 atividade). RN03–RN06 completas (Fase 7). RN07 completa (Fase 8). Regras locais implementadas até RL07 (Fase 11).
 
 ## Tabela mestre
 
@@ -13,7 +13,7 @@ RN01 implementada (Fase 3). RN02 completa (Fase 5 evento + Fase 6 atividade). RN
 | RN02 | Evento: `dataFim >= dataInicio`; atividade: `fim > inicio` e dentro do período do evento | ✅ | `EventoService.validarDatas` + `EventoForm.isDatasValidas` (evento); `AtividadeService.validarIntervalo` + `AtividadeForm.isIntervaloValido` (atividade) | `EventoServiceTest.criarComDataFimAntesDeDataInicio...` + `AtividadeServiceTest.criarComFimAntesDoInicio...` + `AtividadeServiceTest.criarComAtividadeForaDoPeriodo...` |
 | RN03 | Só aceita inscrição em atividade de evento `PUBLICADO` | ✅ | `InscricaoService.inscrever` (passo c) | `InscricaoServiceTest.inscreverEmEventoRascunhoLancaBusinessException` · `InscricaoServiceTest.inscreverEmEventoEncerradoLancaBusinessException` |
 | RN04 | Participante não pode se inscrever duas vezes na mesma atividade | ✅ | `InscricaoService.inscrever` (passo d + catch `DataIntegrityViolationException`) + `uk_inscricao_usuario_atividade` | `InscricaoServiceTest.inscreverDuplicadoLancaBusinessException` |
-| RN05 | Sem inscrição em atividade com vagas esgotadas | ✅ | `InscricaoService.inscrever` (passo e, `countByAtividadeId`) | `InscricaoServiceTest.inscreverSemVagasLancaBusinessException` |
+| RN05 | Sem inscrição em atividade com vagas esgotadas (→ lista de espera na Fase 11) | ✅ | `InscricaoService.inscrever` (lista de espera quando `count >= vagas`) + `InscricaoService.cancelar` → `promoverDaListaDeEspera` | `InscricaoServiceTest.inscreverComVagasEsgotadasEntraNaListaDeEspera` · `InscricaoServiceTest.cancelarPromovePrimeiroDaListaDeEspera` |
 | RN06 | Cancelamento só antes do início da atividade | ✅ | `InscricaoService.cancelar` (passo c) | `InscricaoServiceTest.cancelarAntesDoInicioSucesso` · `InscricaoServiceTest.cancelarAposInicioLancaBusinessException` |
 | RN07 | Certificado só para evento `ENCERRADO` e com presença em ≥ 1 atividade | ✅ | `CertificadoService.gerar` | `CertificadoServiceTest` (5 métodos: evento inexistente, evento não encerrado, rascunho, sem presença, caminho feliz) |
 | RL01 | Nome único de categoria | ✅ | CategoriaService.criar/editar | CategoriaServiceTest.criarComNomeDuplicadoLancaBusinessException |
@@ -22,6 +22,7 @@ RN01 implementada (Fase 3). RN02 completa (Fase 5 evento + Fase 6 atividade). RN
 | RL04 | Organizador com eventos não rebaixa | ✅ | UsuarioService.removerOrganizador | UsuarioServiceTest.removerOrganizadorComEventosLancaBusinessException |
 | RL05 | Promoção é aditiva | ✅ | UsuarioService.concederOrganizador | (coberto indiretamente por UsuarioServiceTest) |
 | RL06 | Evento publicado excluído vira CANCELADO | ✅ | EventoService.excluir | EventoServiceTest.excluirPublicadoFazSoftDeleteParaCancelado |
+| RL07 | Promoção da lista de espera respeita EX02 e não duplica inscrição | ✅ | `InscricaoService.promoverDaListaDeEspera` | `InscricaoServiceTest.cancelarPromovePrimeiroDaListaDeEspera` (+ comportamento de skip via `continue` no laço) |
 
 ## Detalhamento
 
@@ -140,29 +141,46 @@ atividade.
 
 ---
 
-### RN05 — Sem inscrição com vagas esgotadas ✅
+### RN05 — Sem inscrição com vagas esgotadas ✅ (estendida na Fase 11)
 
-**Descrição:** sem inscrição em atividade com vagas esgotadas.
+**Descrição original (RN05):** sem inscrição em atividade com vagas esgotadas.
 
-**Onde implementada:** `InscricaoService.inscrever`, passo **e** —
-`countByAtividadeId(atividadeId) >= atividade.getVagas()` → 
+**Onde implementada (original):** `InscricaoService.inscrever`, passo **e** —
+`countByAtividadeId(atividadeId) >= atividade.getVagas()` →
 `BusinessException("Vagas esgotadas para esta atividade")`. A contagem
 usa a **fonte da verdade** (tabela de inscrições), não a coleção
 carregada em memória. O `vagasRestantes` exibido no template usa o
 mesmo `countByAtividadeId`, garantindo consistência entre UI e service.
 
-**Nota sobre race:** sem lock explícito, duas inscrições simultâneas
-podem passar pela checagem quando resta 1 vaga; ambas salvam. A
-invariante "N inscrições ≤ vagas" não tem constraint de banco (não é
-expressável via `unique`). Aceito nesta fase — a checagem amigável cobre
-o caso comum e a UI reflete a contagem real no próximo render.
+**Extensão Fase 11 (EX01):** quando `countByAtividadeId(atividadeId) >=
+atividade.getVagas()`, o `inscrever` **não rejeita mais**; coloca o
+usuário em `ListaEspera` e retorna `false` (a assinatura real do service
+é `boolean inscrever(Long eventoId, Long atividadeId, Long usuarioId)` —
+`true` = inscrição confirmada, `false` = entrou em lista de espera). Se
+`listaEsperaRepository.existsByUsuarioIdAndAtividadeId(usuarioId, atividadeId)`
+já for `true`, lança `BusinessException("Você já está na lista de
+espera desta atividade")` — defesa análoga à RN04.
+
+**Ordem das checagens em `inscrever`:** RN03 (evento PUBLICADO) → RN04
+(`existsByUsuarioIdAndAtividadeId` — já inscrito) → **EX02
+(`validarSobreposicaoHoraria`)** → RN05/lista de espera
+(`countByAtividadeId >= vagas`). Se o usuário colide por horário com
+outra atividade em que já está inscrito, ele **não** entra em lista —
+EX02 precede vagas. Entrar em lista de uma atividade que o usuário não
+poderá cursar seria ruído operacional.
+
+**Nota sobre race (mantida da Fase 7):** sem lock explícito, duas
+inscrições simultâneas podem passar pela checagem quando resta 1 vaga;
+ambas salvam. A invariante "N inscrições ≤ vagas" não tem constraint de
+banco (não é expressável via `unique`). Aceito nesta fase — a checagem
+amigável cobre o caso comum e a UI reflete a contagem real no próximo
+render.
 
 **Como testar:**
-- Unitário: `InscricaoServiceTest.inscreverSemVagasLancaBusinessException`
-- Manual: escolher uma atividade com vagas 1 ou 2 (o seed da Fase 7
-  tem `Palestra: Clean Architecture` com vagas 1); encher; tentar a
-  próxima inscrição → flash "Vagas esgotadas para esta atividade"; a
-  UI mostra badge "Vagas esgotadas" no card da atividade.
+- Unitário: `InscricaoServiceTest.inscreverComVagasEsgotadasEntraNaListaDeEspera`
+- Manual: encher vagas via UI → clicar "Entrar na lista de espera" →
+  flash confirmando entrada. Repetir o POST → flash "Você já está na
+  lista de espera desta atividade".
 
 **O que NÃO fazer:**
 - Usar `atividade.getInscricoes().size()` — a coleção pode estar
@@ -170,6 +188,9 @@ o caso comum e a UI reflete a contagem real no próximo render.
   real; o `count` no banco é barato e correto.
 - Decrementar `vagas` na `Atividade` como contador — vagas é a
   capacidade, não a disponibilidade; a disponibilidade é derivada.
+- Colocar o usuário em lista quando ele colide por horário — EX02
+  precede vagas por decisão de projeto (colisão de horário é infração
+  de regra dura, não um estado recuperável).
 
 ---
 
@@ -207,14 +228,14 @@ ainda assim o `POST` revalida no service (defesa em profundidade).
 participante tiver presença em ≥ 1 atividade.
 
 **Onde implementada:** `CertificadoService.gerar(eventoId, usuarioId)`
-executa três checagens em ordem, cada falha → 
+executa três checagens em ordem, cada falha →
 `ResponseStatusException(HttpStatus.NOT_FOUND)`:
 
 1. **Evento existe** — `eventoRepository.findById(eventoId)`
    `orElseThrow` → 404.
 2. **Evento está `ENCERRADO`** — `evento.getStatus() != StatusEvento.ENCERRADO`
    → 404 (RN07).
-3. **Participante tem presença** — 
+3. **Participante tem presença** —
    `inscricaoRepository.findByUsuarioIdAndAtividadeEventoIdAndPresenteTrue(usuarioId, eventoId)`
    vazia → 404 (RN07).
 
@@ -322,6 +343,44 @@ Regras que não estão na numeração RN01–RN07 do PDF, mas são necessárias 
 - UI: `/organizador/eventos` oculta CANCELADOS por padrão; toggle `?incluirCancelados=true` para visualizar. Badge "Cancelado" (vermelho).
 - Testes: `EventoServiceTest.excluirRascunhoFazHardDelete`, `EventoServiceTest.excluirPublicadoFazSoftDeleteParaCancelado`, `EventoServiceTest.excluirEncerradoLancaBusinessException`
 
+### RL07 — Promoção respeita EX02 e não duplica inscrição ✅
+
+**Onde:** `InscricaoService.promoverDaListaDeEspera`, chamado dentro de
+`InscricaoService.cancelar` (dentro da mesma transação).
+
+**Regra:** ao promover o primeiro da fila após um cancelamento, pular
+candidatos que:
+- **(a)** já têm inscrição na atividade — defesa em profundidade contra
+  estado inconsistente (inscrição criada por outro caminho enquanto o
+  usuário ainda estava na fila). Nesse caso: `listaEsperaRepository.delete(le)`
+  (limpa a entrada obsoleta) + `continue`.
+- **(b)** colidem por horário com outra atividade do usuário —
+  `temSobreposicao(u, atividade).isPresent()` + `continue`. A colisão é
+  verificada via EX02 (mesma comparação `<` estrita usada em
+  `inscrever`). O candidato **permanece** na fila (não é descartado),
+  pois a colisão pode ser temporária — se ele cancelar a outra
+  atividade, volta a ser elegível.
+
+Promover **só o primeiro candidato elegível**. Se nenhum for elegível,
+a vaga fica vazia (não trava) — o próximo `cancelar` tentará o próximo
+da fila.
+
+**Pré-condições de promoção:**
+- Evento **não** pode estar `ENCERRADO` nem `CANCELADO`.
+- `count < vagas` (sempre verdadeiro por construção após o cancelamento).
+
+**Por que não promove após início:** a regra não está escrita
+explicitamente no PDF; a decisão é coerente com RN06 (cancelamento após
+início é proibido; promoção após início criaria inscrição em atividade
+já em andamento). **Decisão de projeto**, não RN do PDF.
+
+**Teste:** `InscricaoServiceTest.cancelarPromovePrimeiroDaListaDeEspera`.
+
+**Nota de concorrência:** a promoção é feita dentro do `@Transactional`
+do `cancelar`. Em produção com alto volume, considerar lock pessimista
+(`@Lock(PESSIMISTIC_WRITE)` em `findByAtividadeIdOrderByDataHoraAsc`);
+para o escopo acadêmico, o `@Transactional` serializa o suficiente.
+
 ## Notas de arguição
 
 - **Por que RN01 está em dois lugares (banco + service)?** Banco garante a invariante contra concorrência; service garante mensagem legível ao usuário antes de chegar ao SQL.
@@ -349,6 +408,4 @@ Regras que não estão na numeração RN01–RN07 do PDF, mas são necessárias 
 
 - **Por que 404 (e não 403) para RN07 violada?** RN07 é sobre **existência**, não sobre autorização. O certificado não existe enquanto o evento não está `ENCERRADO` e o participante não tem presença — não é o caso de "existe, mas você não pode ver". 403 sinaliza "recurso existe, permissão negada"; 404 sinaliza "recurso não existe". Se usássemos 403, o professor testando `/certificados/{eventoPublicado}` via `curl` veria "acesso negado", o que daria a entender que o certificado existe e só falta permissão — induz a erro de diagnóstico. Além disso, 404 não vaza existência de recurso alheio (embora aqui o `usuarioId` filtre antes, então nem haveria o que vazar). Por isso `ResponseStatusException(NOT_FOUND)` em todos os três pontos de falha — inexistência do evento, status errado, lista vazia de presenças.
 
-- **Por que certificado é por evento e não por atividade?** A leitura da especificação é direta: RF14 fala em "certificado de participação no evento" (singular), e RN07 condiciona o certificado do **evento** (não da atividade) à presença em ≥ 1 atividade. §12 do PDF descreve o documento com cabeçalho do evento, período do evento, lista de atividades com presença e carga total. Emitir por atividade fragmentaria a entrega — o participante receberia um PDF por atividade em vez de um certificado consolidado do evento. O modelo derivado soma `cargaHoraria` das atividades com `presente=true` em `Inscricao`, mas o output é único. Uma eventual "declaração por atividade" seria feature diferente (não prevista no PDF).
-
-- **Por que `CertificadoService` e não um método dentro de `InscricaoService`?** SRP. `InscricaoService` já acumula o ciclo de vida da inscrição (`inscrever`, `cancelar`, `listarPorAtividade`, `atualizarPresencas`, `montarDetalhesDoEvento`, `minhasInscricoes`) — 6 métodos com regras e dependências distintas. Jogar `gerar()` lá dentro acoplaria o certificado às regras de inscrição sem necessidade: `CertificadoService` depende de `EventoRepository`, `UsuarioRepository` e `InscricaoRepository`, mas **não** de `AtividadeRepository` nem de `UsuarioRepository` do jeito que `InscricaoService` usa. Testar RN07 isolado (5 métodos Mockito) fica trivial com service dedicado; dentro do `InscricaoService`, o `@InjectMocks` precisaria mockar 4 dependências para testar 1 regra. Além disso, o nome do service comunica o domínio ("certificado" é um conceito próprio do PDF, não um subproduto de inscrição). Se um dia aparecer RN08/RN09 sobre certificado (ex.: assinatura digital, verificação por código), o lugar de crescer é `CertificadoService`, não `InscricaoService`.
+- **Por que certificado é por evento e não por atividade?** A leitura da especificação é direta: RF14 fala em "certificado de participação no evento" (singular), e RN07 condiciona o certificado do

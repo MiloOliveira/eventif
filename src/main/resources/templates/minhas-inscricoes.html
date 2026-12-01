@@ -14,7 +14,7 @@
 
     <h1 class="h3 mb-4">Minhas inscrições</h1>
 
-    <div th:if="${#lists.isEmpty(inscricoesPorEvento)}" class="alert alert-info">
+    <div th:if="${#lists.isEmpty(inscricoesPorEvento) and #lists.isEmpty(listasEspera)}" class="alert alert-info">
         Você ainda não tem inscrições.
         <a th:href="@{/}">Ver eventos publicados</a>.
     </div>
@@ -81,6 +81,33 @@
                    class="btn btn-primary">Ver certificado</a>
                 <span th:if="${!ipe.podeEmitirCertificado and ipe.evento.status.name() == 'ENCERRADO'}"
                       class="text-muted small">Sem presença suficiente para certificado</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Lista de espera -->
+    <div th:if="${!#lists.isEmpty(listasEspera)}" class="mt-5">
+        <h2 class="h4 mb-3">Lista de espera</h2>
+
+        <div class="row row-cols-1 row-cols-md-2 g-3">
+            <div th:each="le : ${listasEspera}" class="col">
+                <div class="card h-100 border-warning">
+                    <div class="card-body">
+                        <h5 class="card-title" th:text="${le.atividadeTitulo}">Atividade</h5>
+                        <h6 class="card-subtitle mb-2 text-muted"
+                            th:text="${le.eventoTitulo}">Evento</h6>
+                        <p class="card-text mb-1">
+                            <span class="badge bg-warning text-dark"
+                                  th:text="'Posição ' + ${le.posicao}"></span>
+                        </p>
+                        <p class="text-muted small mb-0"
+                           th:text="'Entrou em ' + ${#temporals.format(le.dataEntrada, 'dd/MM/yyyy HH:mm')}">
+                        </p>
+                    </div>
+                    <div class="card-footer text-muted small">
+                        Você será inscrito automaticamente se uma vaga abrir.
+                    </div>
+                </div>
             </div>
         </div>
     </div>

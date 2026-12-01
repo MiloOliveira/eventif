@@ -2,12 +2,12 @@
 # PROGRESSO.md — EventIF
 
 Estado do projeto, fase a fase. **Atualizar ao final de cada fase concluída.**
-Última atualização: ⟨data atual — Fase 10 concluída⟩
+Última atualização: ⟨data atual — Fase 11 concluída⟩
 
 ## Resumo
 
-- **Fase atual:** 11 (opcional, extras)
-- **Último commit:** `Fase 10: seed final + README + Docker`
+- **Fase atual:** 11 (concluída — extras fechados; projeto entregável com 3 extras)
+- **Último commit:** `Fase 11: EX01 lista de espera + EX02 sobreposição + testes`
 - **Prazo de entrega:** 03/12/2026
 - **Tag de entrega:** `v1.0`
 
@@ -29,13 +29,15 @@ Convenção: ✅ concluída · 🔄 em andamento · ⏳ pendente
 - [x] Fase 9 — Refinamento de UI (`sec:authorize`, validação por campo, flash)
 - [x] Fase 10 — Seed de exemplo + README + Dockerfile + docker-compose
 
-**Todas as obrigatórias concluídas. Fase 11 (extras EX01/EX02) é opcional.**
+**Todas as obrigatórias concluídas.**
 
 ### Opcionais (fase 11)
 
-- [ ] EX01 — Lista de espera com promoção automática
-- [ ] EX02 — Bloqueio de inscrição em atividades com horário sobreposto
+- [x] EX01 — Lista de espera com promoção automática
+- [x] EX02 — Bloqueio de inscrição em atividades com horário sobreposto
 - [x] EX04 — Testes JUnit de 3 regras (adiantado para a Fase 7)
+
+**Extras entregues: 3 de 4 (EX01, EX02, EX04). EX03 (PDF) não implementado.**
 
 ## Notas por fase
 
@@ -406,138 +408,4 @@ era esperado.
 - **RF13 — "Minhas inscrições"** — `GET /minhas-inscricoes` lista os eventos em que o usuário logado tem inscrição, agrupados por evento, com carga horária somada das atividades com presença e flag `podeEmitirCertificado`.
 - **RF14 — Certificado** — `GET /certificados/{eventoId}` gera um certificado único por evento (não por atividade), com dados do participante, dados do evento, tabela das atividades com presença e carga horária total somada.
 - **RN07 implementada** — certificado só existe se evento `ENCERRADO` **e** participante tem `presente=true` em ≥ 1 atividade. Violações caem em `ResponseStatusException(HttpStatus.NOT_FOUND)` (404), não `BusinessException`.
-- **RS06 estendida ao certificado** — `usuarioId` sempre da sessão na query (`findByUsuarioIdAndAtividadeEventoIdAndPresenteTrue`); usuário sem presença em `{eventoX}` cai em 404 mesmo tentando `{eventoX}` de outro.
-- **Segurança (`SecurityConfig`)** — `GET /minhas-inscricoes` → `hasRole("PARTICIPANTE")`; `GET /certificados/**` → `hasRole("PARTICIPANTE")`; ambos antes de `anyRequest().authenticated()`.
-- **`InscricaoRepository`** — `@EntityGraph(attributePaths = {"atividade", "atividade.evento"})` em `findByUsuarioIdOrderByDataHoraDesc` (evita N+1 na página "minhas inscrições"); `@EntityGraph(attributePaths = {"atividade"})` em `findByUsuarioIdAndAtividadeEventoIdAndPresenteTrue` (evita N+1 no certificado).
-- **`InscricaoService.minhasInscricoes(usuarioId)`** — agrupa por `Evento` em `LinkedHashMap` (preserva ordem da query — mais recente primeiro); pré-calcula `cargaHorariaTotalComPresenca` (soma só de `presente=true`) e `podeEmitirCertificado` (`ENCERRADO && temPresenca`); encapsula em `InscricaoPorEventoDTO`.
-- **`CertificadoService` (novo)** — `gerar(eventoId, usuarioId)`: 3 checagens em ordem (evento existe → 404; `ENCERRADO` → 404; presenças não vazias → 404); monta `CertificadoDTO` com `AtividadeCertificadoDTO` por atividade + `LocalDate.now()` em `dataEmissao`.
-- **DTOs novos** — `InscricaoPorEventoDTO` (classe tradicional; evento + inscrições + carga total + flag), `AtividadeCertificadoDTO` (id, titulo, tipo, ministrante, carga), `CertificadoDTO` (dados do participante, evento, atividades, carga total, data de emissão).
-- **Templates novos** — `minhas-inscricoes.html` (cards por evento com tabela de atividades + badge presente/ausente + botão "Ver certificado" condicional); `certificado.html` (HTML completo **sem** fragment `layout` — sem header/menu; CSS `@media print` com `@page { size: A4; margin: 2cm; }` e `.no-print { display: none !important; }`; botão "Imprimir" via `onclick="window.print()"`; assinatura em `<div>` com borda superior).
-- **`error/404.html` (novo)** — página amigável para 404 (mesmo padrão do `error/403.html` da Fase 5), com badge "404" e link para `/`.
-- **`CertificadoServiceTest`** (5 testes, `@ExtendWith(MockitoExtension.class)`, sem MockMvc) — evento inexistente; evento `PUBLICADO`; evento `RASCUNHO`; sem presença; caminho feliz com 2 atividades somando 6h.
-- **Fecha as 10 telas mínimas do PDF** — a Fase 8 entrega a 4ª e a 5ª telas restantes (Minhas inscrições + Certificado).
-- **`docs/REGRAS_NEGOCIO.md`** — RN07 promovida a ✅ com detalhamento completo; nova seção "Notas de arguição (Fase 8)".
-- **`docs/SEGURANCA.md`** — RS06 estendida ao certificado com "Mapa de rotas da Fase 8" e novo teste de cobertura.
-
-**Decisões reveladas durante a execução:**
-- **Certificado é por EVENTO (não por atividade):** RF14 e RN07 falam em singular "evento" e plural "atividades"; §12 descreve documento único com cabeçalho do evento, período do evento e tabela de atividades. Emitir por atividade fragmentaria a entrega (um PDF por atividade em vez de um consolidado) — fora do previsto. O certificado é **derivado sob demanda** de `Inscricao(presente=true)` + `Evento(ENCERRADO)` + `Atividade` (soma de `cargaHoraria`); **nunca persistido** — se o organizador desmarcasse presença depois, o certificado persistido ficaria mentindo.
-- **RN07 → 404 via `ResponseStatusException` (não 403, não flash):** ausência ≠ autorização. Se o evento não está `ENCERRADO` ou o usuário não tem presença, o certificado **não existe** — 404 é o código semanticamente correto. `CertificadoController` **não captura** `ResponseStatusException`; o 404 chega ao protocolo (o professor testa via `curl` antes do encerramento e vê 404 correto). Sem essa distinção, 403 daria a entender que o certificado existe e só falta permissão.
-- **`CertificadoService` separado de `InscricaoService` (SRP):** `InscricaoService` já acumula 6 métodos de ciclo de vida da inscrição; jogar `gerar()` lá dentro acoplaria o certificado a dependências que ele não usa (`AtividadeRepository`) e complicaria o teste isolado de RN07 (mockaria 4 deps para testar 1 regra). Com service dedicado, o `CertificadoServiceTest` mocka 3 deps e testa 1 regra; o nome comunica o domínio (o PDF trata "certificado" como conceito próprio); futuras RNs sobre certificado crescem no lugar certo.
-- **`@EntityGraph` no repositório para evitar N+1:** `findByUsuarioIdOrderByDataHoraDesc` precisa de `atividade` **e** `atividade.evento` para agrupar a página sem SELECT por linha; `findByUsuarioIdAndAtividadeEventoIdAndPresenteTrue` precisa de `atividade` para montar a tabela do certificado. Sem `@EntityGraph`, a página "minhas inscrições" faria N+1 por evento + N+1 por atividade; o certificado faria N+1 por atividade. Aceitável na escala do projeto, mas o `@EntityGraph` custa uma anotação por método e zera o problema.
-
-**Validação executada (gate):**
-- **Maven:** `mvn test` → todas as classes verdes, incluindo `CertificadoServiceTest` (5 métodos).
-- **Navegador:** login como `participante@eventif.local` → header mostra "Minhas inscrições" → `GET /minhas-inscricoes` renderiza os eventos com inscrição do usuário, cada card com tabela de atividades + badge presente/ausente + carga total somada + botão "Ver certificado" apenas quando `podeEmitirCertificado`.
-- **Navegador:** `GET /certificados/{eventoEncerrado com presença}` → 200 com o documento renderizado (HTML standalone sem header/menu), botão "Imprimir" visível em tela e oculto em impressão (`Ctrl+P` → preview A4 sem o botão).
-- **Navegador:** `GET /certificados/{eventoPublicado}` (via URL direta) → **404** com página amigável `error/404.html`.
-- **Navegador:** `GET /certificados/{eventoEncerrado sem presença do usuário}` → **404** (RN07).
-- **Terminal (curl):** anônimo `GET /certificados/{id}` → **302** `/login`; anônimo `GET /minhas-inscricoes` → **302** `/login`; admin `GET /minhas-inscricoes` → **403** (`hasRole("PARTICIPANTE")`).
-- **Terminal (curl):** participante A `GET /certificados/{eventoX em que só B tem presença}` → **404** (extensão RS06 — `usuarioId` da sessão filtra a query).
-- **Banco (DBeaver):** `SELECT id, usuario_id, atividade_id, presente FROM inscricao WHERE presente = true` confirma que o certificado é derivado do estado atual (não há tabela `certificado`); `SELECT * FROM evento WHERE status = 'ENCERRADO'` para escolher o evento alvo do teste manual.
-
-**Desvios do plano:** nenhum. A única observação é que a validação do certificado depende de um evento `ENCERRADO` com presença marcada — o fluxo manual (organizador encerra o evento → marca presença → participante abre `/certificados/{id}`) foi seguido, conforme orientação da Fase 8 ("Nada de alteração em DataInitializer nesta fase").
-
----
-
-### Fase 10 — Seed final + README + Docker ✅
-
-**Entregue:**
-- `Dockerfile` multi-stage (maven:3.9-eclipse-temurin-21 → eclipse-temurin:21-jre),
-  usuário não-root, cache de dependências via `go-offline`
-- `docker-compose.yml` (app + db, healthcheck no db,
-  depends_on.condition service_healthy, volume nomeado `postgres_data`)
-- `application-prod.yml`: `${DB_HOST:...}` com defaults,
-  `spring.docker.compose.enabled=false`, `thymeleaf.cache=true`,
-  `ddl-auto: update`
-- `application-dev.yml`: `spring.docker.compose.file=compose.yaml`
-  explícito (elimina ambiguidade com docker-compose.yml)
-- `.dockerignore` (target, .git, docs, compose, env)
-- `DataInitializer` estendido: 1 evento PUBLICADO (futuras) + 1
-  ENCERRADO (passadas) com inscrição do participante com `presente=true`
-  → certificado testável em 30s via `/minhas-inscricoes`
-- `README.md` (~180 linhas) com os 8 itens da Seção 10.3: nome +
-  integrantes, link do vídeo, pré-requisitos, passo a passo (Docker
-  e manual), variáveis, usuários de teste, estrutura de pacotes, extras
-- Tag `v1.0` no Git
-
-**Validação executada:**
-- `mvn test` → todas as classes verdes
-- `docker compose up --build` → app + db sobem; `Started
-  EventifApplication`; home em 200
-- Seed estendido validado: participante abre `/minhas-inscricoes` e
-  certificado do evento ENCERRADO em 1 clique; home mostra só o
-  PUBLICADO; inscrição no PUBLICADO funciona
-- **Teste de pasta limpa**: `git clone` em `/tmp/eventif-teste` →
-  `docker compose up --build` seguindo só o README → app responde
-  em 8080; 3 usuários de teste logam
-- Tag `v1.0` criada e enviada (`git push origin v1.0`)
-- Commit `Fase 10: seed final + README + Docker`
-
-**Desvios do plano:** nenhum.
-
-**Decisões reveladas durante a execução:**
-- `eclipse-temurin:21-jre` (Debian-based) em vez de Alpine —
-  compatibilidade > economia de 100 MB
-- Seed com 1 evento ENCERRADO resolve a demo do certificado em 30s
-  (sem precisar encerrar manualmente)
-- `spring.docker.compose.file=compose.yaml` fixado em dev elimina
-  conflito com o `docker-compose.yml` de prod
-- README em português (consistente com o resto do projeto)
-- Placeholders `⟨Nome do(s) integrante(s)⟩` e `⟨link do vídeo⟩`
-  preenchidos manualmente após o prompt
-
----
-
-### Fase 11 — Extras ⏳
-
-Opcional. Só faz sentido rodar se sobrar tempo até 03/12.
-- EX01 — lista de espera com promoção no cancelamento
-- EX02 — bloqueio de sobreposição de horários na inscrição
-- (EX04 já adiantado na Fase 7)
-
-## Próximos passos imediatos
-
-1. (Opcional) Executar Fase 11 (EX01/EX02) se houver tempo
-2. Gravar vídeo de apresentação (máx 10min, roteiro na Seção 10.2
-   do PDF)
-3. Preencher placeholders do README (integrantes + link do vídeo)
-4. Enviar link do repositório no ambiente da disciplina
-5. Preparar arguição individual (projeto rodando na própria máquina)
-
-## Ambiente local
-
-- **JDK:** Temurin 21.0.13.1 — `C:\Program Files\Eclipse Adoptium\jdk-21.0.13.10002-hotspot`
-- **Maven:** 3.10.2 — `C:\Users\valde\apache-maven-3.10.2`
-- **Postgres:** container Docker `eventif-postgres-1` — `postgres:16` · `localhost:5432` · db `eventif` · user `postgres`
-- **Cliente de banco:** DBeaver (conectado a `localhost:5432`)
-- **SO:** Windows 11
-- **IDE:** ⟨preencher⟩
-
-## Referência
-
-- **Especificação destilada:** `docs/ESPECIFICACAO.md`
-- **Contexto para chat novo:** `AGENTS.md` (raiz)
-- **Prompts arquivados:** `docs/PROMPTS/prompt-NN.md`
-- **Script de auditoria do banco:** `docs/verificacao-banco.sql`
-- **Referência de domínio:** `docs/DOMINIO.md` *(pendente — criar antes da Fase 2)*
-- **Mapa de segurança:** `docs/SEGURANCA.md`
-  (RS01–RS07 implementados; RS05 estendido a atividades e presenças; RS06 estendido ao certificado na Fase 8)
-- **Mapa de regras de negócio:** `docs/REGRAS_NEGOCIO.md`
-  (RN01, RN02 completa, RN03–RN07, RL01–RL06)
-- **README de entrega:** `README.md` (raiz)
-- **Entrega:** tag final no Git + link no ambiente da disciplina — prazo **03/12/2026**
-
-## Histórico de atualizações
-
-| Data | O que mudou |
-|---|---|
-| ⟨25/nov/2026⟩ | Criação do arquivo; Fase 0 concluída; Fase 1 em planejamento |
-| ⟨data atual⟩ | Fase 1 concluída; `compose.yaml` corrigido; Fase 2 iniciada |
-| ⟨data atual⟩ | Fase 2 concluída; `SEGURANCA.md` criado; `DOMINIO.md` revisado; Fase 3 iniciada |
-| ⟨data atual⟩ | Fase 3 concluída; `REGRAS_NEGOCIO.md` criado com RN01; Fase 4 iniciada |
-| ⟨data atual⟩ | Fase 4 concluída; `REGRAS_NEGOCIO.md` ganhou RL01–RL05; Fase 5 iniciada |
-| ⟨data atual⟩ | Fase 5 concluída; RN02 (parte evento) e RS05 implementados; Fase 6 iniciada |
-| ⟨data atual⟩ | Fase 6 concluída; RN02 completa; RF08 adiado para Fase 7 |
-| ⟨data atual⟩ | Fase 7 concluída; RN03–RN06 e RS06 implementados; EX04 fechado; Fase 8 iniciada |
-| ⟨data atual⟩ | Fase 8 concluída; RN07 e certificado por evento implementados; 10 telas mínimas entregues; Fase 9 iniciada |
-| ⟨data atual⟩ | Fase 10 concluída; Docker + README + tag v1.0; projeto entregável |
+- **RS06 estendida ao certificado** — `usuarioId` sempre da sessão na query (`findByUsuarioIdAndAtividadeEventoIdAndPresenteTrue`); usuário sem presença em `{eventoX}`

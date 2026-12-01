@@ -14,8 +14,11 @@ Atividade 1 --- * Inscricao (Inscricao.atividade)
 
 Usuario 1 --- * Inscricao (Inscricao.usuario)
 
+Atividade 1 --- * ListaEspera (ListaEspera.atividade)
+Usuario 1 --- * ListaEspera (ListaEspera.usuario)
 
-Cardinalidades efetivas: `Usuario 0..* Perfil`, `Perfil 0..* Usuario`, `Categoria 1..* Evento`, `Usuario 1..* Evento`, `Evento 0..* Atividade`, `Atividade 0..* Inscricao`, `Usuario 0..* Inscricao`.
+
+Cardinalidades efetivas: `Usuario 0..* Perfil`, `Perfil 0..* Usuario`, `Categoria 1..* Evento`, `Usuario 1..* Evento`, `Evento 0..* Atividade`, `Atividade 0..* Inscricao`, `Usuario 0..* Inscricao`, `Atividade 0..* ListaEspera`, `Usuario 0..* ListaEspera`.
 
 ## Entidades
 
@@ -189,6 +192,35 @@ Cardinalidades efetivas: `Usuario 0..* Perfil`, `Perfil 0..* Usuario`, `Categori
 - **Sem `cascade` em `usuario` e `atividade`**: são `@ManyToOne` para entidades de referência. Cascadear aqui apagaria usuário/atividade ao apagar uma inscrição — bug silencioso clássico.
 - `presente` como `boolean` primitivo com default `false` porque RN07 e o certificado só consideram presença confirmada; o estado "não marcado" e "ausente" coincidem.
 
+---
+
+### `ListaEspera`
+
+**Tabela:** `lista_espera`
+
+**Campos**
+
+| Campo | Tipo Java | Coluna no banco | Anotações relevantes |
+|---|---|---|---|
+| id | `Long` | `id` | `@Id`, `@GeneratedValue(IDENTITY)` |
+| dataHora | `LocalDateTime` | `data_hora` | `@Column(nullable = false)` — instante de entrada na fila; é o critério de ordenação FIFO |
+| posicao | `Integer` | `posicao` | `@Column(nullable = false)` — posição ordinal na fila no momento da entrada; ver nota abaixo |
+
+**Relacionamentos**
+
+| Campo | Alvo | Cardinalidade | Fetch | Cascade | mappedBy / JoinColumn |
+|---|---|---|---|---|---|
+| usuario | `Usuario` | N:1 | LAZY | — | `@JoinColumn("usuario_id", nullable = false)` |
+| atividade | `Atividade` | N:1 | LAZY | — | `@JoinColumn("atividade_id", nullable = false)` |
+
+**Decisões e justificativas**
+
+- **Entidade nova em vez de campo `status` em `Inscricao`.** Preserva a semântica atual de `Inscricao` ("está inscrito") e não quebra RN05 — `inscricaoRepository.countByAtividadeId(...)` continua contando apenas inscritos confirmados. Um `status` em `Inscricao` obrigaria a reescrever todas as queries de RN05/RN06/RS06 com filtro adicional e abriria a porta para duplicidade (mesmo usuário com duas linhas de status diferentes na mesma atividade).
+- **`@ManyToOne` sem cascade** em `usuario` e `atividade`: são entidades de referência; deletar uma lista de espera não pode deletar o usuário nem a atividade, e deletar o usuário/atividade não deve recair no ORM (a exclusão de atividade é tratada em cascade no lado da `Atividade`, ver nota de cascade delete abaixo).
+- **`unique (usuario_id, atividade_id)`** como defesa em profundidade contra race no `inscrever`: entre o `existsByUsuarioIdAndAtividadeId` e o `save`, uma janela de concorrência poderia inserir duas linhas em lista para o mesmo par. A constraint garante erro previsível em vez de dado duplicado — mesmo padrão adotado em `uk_inscricao_usuario_atividade`.
+- **Ordenação da fila por `dataHora` (chegada).** A promoção usa `findByAtividadeIdOrderByDataHoraAsc(atividadeId)`; o primeiro elemento é o próximo a ser promovido. O campo `posicao` é preenchido no momento da entrada e serve como snapshot da posição — a posição "viva" exibida ao participante (`posicaoListaEspera` no DTO de detalhe do evento) é derivada da posição do usuário na lista ordenada por `dataHora`, não lida diretamente da coluna. A coluna existe para rastreabilidade histórica e ordenação determinística em empates de `dataHora` no nível de segundo.
+- **Cascade delete quando a atividade é excluída.** A exclusão de uma `Atividade` deve remover suas linhas de `lista_espera` associadas (não faz sentido manter candidatos numa fila de atividade inexistente). Isso é garantido no lado da `Atividade` via `cascade = ALL` + `orphanRemoval = true` na coleção `listasEspera`, análogo ao tratamento dado a `inscricoes`.
+
 ## Enums
 
 | Enum | Constantes | Uso |
@@ -197,11 +229,14 @@ Cardinalidades efetivas: `Usuario 0..* Perfil`, `Perfil 0..* Usuario`, `Categori
 | `TipoAtividade` | `PALESTRA`, `MINICURSO`, `OFICINA` | Campo `Atividade.tipo`, persistido como `VARCHAR`. Usado na listagem/detalhe e na filtragem visual. |
 | `RoleNome` | `ROLE_PARTICIPANTE`, `ROLE_ORGANIZADOR`, `ROLE_ADMIN` | **Não vai ao banco como enum.** Conveniência de código usada em `DataInitializer` (nomes dos perfis), `UserDetailsService` (montagem de authorities) e `@PreAuthorize`/`SecurityConfig`. `Perfil.nome` continua `String` com exatamente esses valores. |
 
+**Nenhum enum novo foi criado na Fase 11.** A entidade `ListaEspera` usa apenas `LocalDateTime` e referências (`@ManyToOne`) — não há estado a representar como enum.
+
 ## Constraints e índices no banco
 
 | Objeto | Tabela | Colunas | Origem no código |
 |---|---|---|---|
 | `uk_inscricao_usuario_atividade` (unique) | `inscricao` | `usuario_id`, `atividade_id` | `Inscricao.@Table(uniqueConstraints=...)` |
+| `uk_lista_espera_usuario_atividade` (unique) | `lista_espera` | `usuario_id`, `atividade_id` | `ListaEspera.@Table(uniqueConstraints=...)` |
 | `uk_usuario_email` (índice único) | `usuario` | `email` | `Usuario.email` (`@Column(unique = true)`) |
 | `uk_perfil_nome` (índice único) | `perfil` | `nome` | `Perfil.nome` (`@Column(unique = true)`) |
 | `uk_categoria_nome` (índice único) | `categoria` | `nome` | `Categoria.nome` (`@Column(unique = true)`) |
@@ -212,11 +247,13 @@ Cardinalidades efetivas: `Usuario 0..* Perfil`, `Perfil 0..* Usuario`, `Categori
 | FK `fk_atividade_evento` | `atividade` | `evento_id` → `evento.id` | `Atividade.evento` |
 | FK `fk_inscricao_usuario` | `inscricao` | `usuario_id` → `usuario.id` | `Inscricao.usuario` |
 | FK `fk_inscricao_atividade` | `inscricao` | `atividade_id` → `atividade.id` | `Inscricao.atividade` |
+| FK `fk_lista_espera_usuario` | `lista_espera` | `usuario_id` → `usuario.id` | `ListaEspera.usuario` |
+| FK `fk_lista_espera_atividade` | `lista_espera` | `atividade_id` → `atividade.id` | `ListaEspera.atividade` |
 | Admin padrão (dado de seed) | usuario | email=admin@eventif.local | DataInitializer |
 
 Não é constraint, é dado criado na subida com @Profile('!test'), necessário para o primeiro login do sistema.
 
-Contagem de FKs: 7 (2 na tabela de junção `usuario_perfil`, 2 em `evento`, 1 em `atividade`, 2 em `inscricao`).
+Contagem de FKs: 9 (2 na tabela de junção `usuario_perfil`, 2 em `evento`, 1 em `atividade`, 2 em `inscricao`, 2 em `lista_espera`).
 
 ## O que NÃO foi mapeado e por quê
 
@@ -224,12 +261,13 @@ Contagem de FKs: 7 (2 na tabela de junção `usuario_perfil`, 2 em `evento`, 1 e
 - **Sem validação de negócio na entidade.** RN01–RN07 vivem no `service` (RT01). Bean Validation fica nos DTOs; nas entidades só `nullable`/`unique`/`length`. `@AssertTrue` em `Evento`/`Atividade` violaria a separação.
 - **Sem `toString` em nenhuma entidade.** Evita `LazyInitializationException` em logs e chamadas acidentais fora da transação; `id` já cobre o caso de depuração.
 - **Sem `cascade` em `@ManyToOne`.** Só `Evento → Atividade` e `Atividade → Inscricao` têm `cascade = ALL`, e mesmo assim no lado `@OneToMany` (dono do ciclo de vida). Cascadear `@ManyToOne` apagaria o pai ao apagar o filho — bug silencioso.
-- **Sem tabela `certificado`, `presenca`, `lista_espera`.** Presença é `Inscricao.presente`; lista de espera é EX01 (Fase 11, opcional) e ainda não tem modelo.
+- **Sem tabela `certificado`, `presenca`.** Presença é `Inscricao.presente`; certificado é view derivada.
+- **Lista de espera NÃO é estado de `Inscricao`** — é entidade própria (`ListaEspera`), para não reescrever as queries de RN05/RN06/RS06 que dependem da semântica de `Inscricao` ("está inscrito").
 
 ## Como validar
 
-- **No banco:** rodar os 7 blocos de `docs/verificacao-banco.sql` no Postgres (`eventif`). Cada bloco confirma uma tabela/constraint/FK descrita acima. Não duplicar o SQL aqui.
-- **No código:** `DominioSmokeTest` (`@DataJpaTest`, profile `test`) autowira os 6 repositórios e chama `count()` — quebra se o mapeamento estiver quebrado ou o `EntityManagerFactory` não subir.
-- **Antes do commit:** `mvn clean test-compile` + `mvn test` verdes; `\d inscricao` no Postgres deve mostrar `uk_inscricao_usuario_atividade`.
+- **No banco:** rodar os 8 blocos de `docs/verificacao-banco.sql` no Postgres (`eventif`). Cada bloco confirma uma tabela/constraint/FK descrita acima. Não duplicar o SQL aqui.
+- **No código:** `DominioSmokeTest` (`@DataJpaTest`, profile `test`) autowira os 7 repositórios (`UsuarioRepository`, `PerfilRepository`, `CategoriaRepository`, `EventoRepository`, `AtividadeRepository`, `InscricaoRepository`, `ListaEsperaRepository`) e chama `count()` — quebra se o mapeamento estiver quebrado ou o `EntityManagerFactory` não subir.
+- **Antes do commit:** `mvn clean test-compile` + `mvn test` verdes; `\d inscricao` no Postgres deve mostrar `uk_inscricao_usuario_atividade`; `\d lista_espera` deve mostrar `uk_lista_espera_usuario_atividade`.
 
 A consistência do mapeamento também é verificada indiretamente pelo `SegurancaSmokeTest` (Fase 2), que sobe o contexto Spring completo com H2 e checa a autorização por URL — se o mapeamento de `Usuario.perfis` estivesse errado, o login falharia antes do teste passar. O seed do `DataInitializer` (3 perfis + admin) prova na prática que a `@ManyToMany` Usuario↔Perfil aceita inserções.
