@@ -1,6 +1,9 @@
 // src/main/java/br/edu/ifce/eventif/controller/InscricaoController.java
 package br.edu.ifce.eventif.controller;
 
+import java.util.Collections;
+import java.util.List;
+
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -9,6 +12,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import br.edu.ifce.eventif.dto.ListaEsperaDTO;
 import br.edu.ifce.eventif.security.UsuarioUserDetails;
 import br.edu.ifce.eventif.service.InscricaoService;
 import br.edu.ifce.eventif.service.exception.BusinessException;
@@ -60,8 +64,10 @@ public class InscricaoController {
         Long usuarioId = principal.getUsuario().getId();
         model.addAttribute("inscricoesPorEvento",
                 inscricaoService.minhasInscricoes(usuarioId));
+        List<ListaEsperaDTO> listas =
+                inscricaoService.minhasListasEspera(usuarioId);
         model.addAttribute("listasEspera",
-                inscricaoService.minhasListasEspera(usuarioId));
+                listas != null ? listas : Collections.emptyList());
         return "minhas-inscricoes";
     }
 }
